@@ -27,7 +27,7 @@ Firebase config is in [src/lib/firebase.ts](src/lib/firebase.ts) — it connects
 
 ### State & Persistence
 
-All app data flows through a single `useReducer` in [src/context/AppContext.tsx](src/context/AppContext.tsx). The reducer handles 60+ action types for CRUD on every entity. State is persisted to **Firestore** (`users/{uid}`) with a debounced 1-second write.
+All app data flows through a single `useReducer` in [src/context/AppContext.tsx](src/context/AppContext.tsx). The reducer handles 60+ action types for CRUD on every entity. State is persisted to **Firestore** with a debounced write: everything except notes goes to `users/{uid}`; each note is its own document at `users/{uid}/notes/{noteId}` (see [src/lib/notes.ts](src/lib/notes.ts) and [src/lib/notesStore.ts](src/lib/notesStore.ts)), so the main document stays under Firestore's 1 MB limit. Note images are uploaded to Firebase Storage at `users/{uid}/note-images/` ([src/lib/imageUpload.ts](src/lib/imageUpload.ts)); notes store only the image URL.
 
 On login, Firestore state is loaded into the reducer. New users go through the onboarding flow in [src/components/SetupChoice.tsx](src/components/SetupChoice.tsx) which seeds 8 weeks of roadmap data from [src/data/seed.ts](src/data/seed.ts).
 
@@ -47,7 +47,7 @@ Auth is required — unauthenticated users see `LoginPage.tsx` (Google Sign-In).
 All types are in [src/types/index.ts](src/types/index.ts). Top-level `AppState` contains:
 - `weeks: Week[]` — 8-week roadmap with tasks
 - `dayLogs: DayLog[]` — daily study sessions
-- `notes: Note[]` — rich-text notes with categories
+- `notes: Note[]` — rich-text notes with categories (in memory as an array; persisted one document per note)
 - `storyCards: StoryCard[]` — STAR-format interview stories
 - `dsaProblems: DSAProblem[]` — LeetCode/Codeforces/HackerRank/etc. log
 - `sdTopics: SystemDesignTopic[]` — system design exercises (`category: "core" | "exercise"`)

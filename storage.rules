@@ -1,0 +1,15 @@
+rules_version = '2';
+
+// Forge storage rules. Note images live at users/{uid}/note-images/{file};
+// only the owner can read, upload or delete them.
+service firebase.storage {
+  match /b/{bucket}/o {
+    match /users/{uid}/note-images/{fileName} {
+      allow read, delete: if request.auth != null && request.auth.uid == uid;
+      allow create, update: if request.auth != null
+        && request.auth.uid == uid
+        && request.resource.size < 5 * 1024 * 1024
+        && request.resource.contentType.matches('image/.*');
+    }
+  }
+}

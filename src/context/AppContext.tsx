@@ -2,8 +2,10 @@ import React, { createContext, type ReactNode, useCallback, useContext, useEffec
 import { doc, getDoc, setDoc } from "firebase/firestore";
 import { db } from "@lib/firebase";
 import { useAuth } from "./AuthContext";
-import type { AppState, Week } from "@app-types/index";
+import type { AppState, Note, Week } from "@app-types/index";
 import { createEmptyState, migrate, SCHEMA_VERSION } from "@lib/migrate";
+import { findUnmigratedNotes, isEmptyPlan, planNoteSync, snapshotNotes, type NoteSnapshot } from "@lib/notes";
+import { loadNotes, writeNoteChanges } from "@lib/notesStore";
 import { diffDays, localDateKey } from "@lib/dates";
 import { rootReducer } from "./rootReducer";
 import type { Action } from "./actions";
@@ -24,7 +26,7 @@ interface AppContextValue {
   /** Seeds a brand-new account and turns persistence on. */
   completeOnboarding: (initial: AppState) => void;
   saveStatus: SaveStatus;
-  /** Approximate size of the persisted document in bytes. */
+  /** Approximate size of the persisted main document in bytes (notes are stored separately). */
   docBytes: number;
   isTimerVisible: boolean;
   setIsTimerVisible: (val: boolean) => void;
@@ -63,6 +65,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const persistEnabled = useRef(false);
   /** Serialized snapshot of what Firestore already holds, to skip no-op writes. */
   const lastSaved = useRef<string>("");
+  /** What users/{uid}/notes already holds, per note, to write only changed notes. */
+  const savedNotes = useRef<NoteSnapshot>(new Map());
 
   // ── Load ────────────────────────────────────────────────────────────────────
   const userId = user?.uid ?? null;
@@ -89,9 +93,25 @@ export function AppProvider({ children }: { children: ReactNode }) {
         const isLegacy = (typeof raw.schemaVersion === "number" ? raw.schemaVersion : 1) < SCHEMA_VERSION;
         if (isLegacy) await backupLegacyDocument(userId, raw);
         if (cancelled) return;
-        const migrated = migrate(raw);
-        // A legacy doc must be re-written in v2 shape, so leave lastSaved empty for it.
-        lastSaved.current = isLegacy ? "" : JSON.stringify(migrated);
+
+        // Notes live in users/{uid}/notes. A leftover notes array in the main document
+        // means scripts/migrate-notes.mjs hasn't run (or the old app wrote after it ran).
+        // Saving now would drop those notes, so stop with an error instead.
+        const notes = await loadNotes(db, userId);
+        if (cancelled) return;
+        const legacyNotes: Note[] = Array.isArray(raw.notes) ? raw.notes : [];
+        const unmigrated = findUnmigratedNotes(legacyNotes, notes);
+        if (unmigrated.length > 0) {
+          throw new Error(
+            `${unmigrated.length} note(s) haven't been moved to the notes collection yet. ` +
+              "Nothing was saved. Run scripts/migrate-notes.mjs, then reload.",
+          );
+        }
+
+        const migrated: AppState = { ...migrate(raw), notes };
+        // A legacy doc, or one still carrying the old notes array, must be re-written.
+        lastSaved.current = isLegacy || "notes" in raw ? "" : JSON.stringify(withoutNotes(migrated));
+        savedNotes.current = snapshotNotes(notes);
         dispatch({ type: "HYDRATE", state: migrated });
         persistEnabled.current = true;
         setPhase("ready");
@@ -110,21 +130,29 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, [userId, loadNonce]);
 
   // ── Save (debounced) ────────────────────────────────────────────────────────
-  const serialized = useMemo(() => JSON.stringify(state), [state]);
+  // The main document holds everything except notes; each note is its own document.
+  const mainState = useMemo(() => withoutNotes(state), [state]);
+  const serialized = useMemo(() => JSON.stringify(mainState), [mainState]);
+  const notes = state.notes;
 
   useEffect(() => {
     if (!userId || !persistEnabled.current) return;
-    if (serialized === lastSaved.current) return;
+    const mainDirty = serialized !== lastSaved.current;
+    const notePlan = planNoteSync(savedNotes.current, notes);
+    if (!mainDirty && isEmptyPlan(notePlan)) return;
 
     setSaveStatus("saving");
     const timer = setTimeout(async () => {
-      const write = setDoc(doc(db, "users", userId), state);
+      const writes: Promise<void>[] = [];
+      if (mainDirty) writes.push(setDoc(doc(db, "users", userId), mainState));
+      if (!isEmptyPlan(notePlan)) writes.push(writeNoteChanges(db, userId, notePlan));
       // With the persistent cache an offline write is queued locally and the
       // promise settles only once the server acknowledges it.
       if (!navigator.onLine) setSaveStatus("offline");
       try {
-        await write;
-        lastSaved.current = serialized;
+        await Promise.all(writes);
+        if (mainDirty) lastSaved.current = serialized;
+        savedNotes.current = snapshotNotes(notes);
         setSaveStatus("saved");
       } catch (error) {
         console.error("Forge: failed to save", error);
@@ -133,7 +161,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     }, SAVE_DEBOUNCE_MS);
 
     return () => clearTimeout(timer);
-  }, [serialized, state, userId]);
+  }, [serialized, mainState, notes, userId]);
 
   useEffect(() => {
     const onOffline = () => setSaveStatus(s => (s === "saving" || s === "saved" || s === "idle" ? "offline" : s));
@@ -148,6 +176,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const completeOnboarding = useCallback((initial: AppState) => {
     lastSaved.current = "";
+    savedNotes.current = new Map();
     persistEnabled.current = true;
     dispatch({ type: "HYDRATE", state: initial });
     setPhase("ready");
@@ -180,6 +209,13 @@ export function AppProvider({ children }: { children: ReactNode }) {
   );
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>;
+}
+
+/** The main users/{uid} document: app state minus notes. */
+function withoutNotes(state: AppState): Omit<AppState, "notes"> {
+  const { notes: _notes, ...rest } = state;
+  void _notes;
+  return rest;
 }
 
 export function useApp() {
