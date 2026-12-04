@@ -18,6 +18,11 @@ service cloud.firestore {
         allow read, write: if isOwner(uid);
       }
 
+      // One document per note (moved out of users/{uid} to stay under the 1 MB limit).
+      match /notes/{noteId} {
+        allow read, write: if isOwner(uid);
+      }
+
       match /mocks/{mockId} {
         allow read, write: if isOwner(uid);
       }

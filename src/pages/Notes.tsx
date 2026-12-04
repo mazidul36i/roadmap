@@ -1,10 +1,13 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useParams } from "react-router-dom";
 import { Plus, Search, Tag, Trash2, X, Wand2 } from "lucide-react";
 import { uid, useApp } from "@context/AppContext";
 import { useConfirm } from "@context/ConfirmationContext";
+import { useToast } from "@context/ToastContext";
 import type { Note, NoteCategory } from "@app-types/index";
 import { aiSummarize, aiTags } from "@lib/legacyAi";
+import { ImageUploadError, uploadNoteImage } from "@lib/imageUpload";
+import { htmlToText, searchNotes, searchTerms } from "@lib/noteSearch";
 
 const CATEGORIES: { key: NoteCategory; label: string; color: string }[] = [
   { key: "weekly", label: "Weekly", color: "var(--accent)" },
@@ -16,6 +19,30 @@ const CATEGORIES: { key: NoteCategory; label: string; color: string }[] = [
 
 const catColor = (k: NoteCategory) => CATEGORIES.find(c => c.key === k)?.color ?? "var(--accent)";
 
+/** ~110 characters of text around the first match, with every search term highlighted. */
+function Snippet({ text, terms }: { text: string; terms: string[] }) {
+  const lower = text.toLowerCase();
+  const hits = terms.map(t => lower.indexOf(t)).filter(i => i >= 0);
+  if (hits.length === 0) return null;
+
+  const first = Math.min(...hits);
+  const start = Math.max(0, first - 40);
+  const end = Math.min(text.length, first + 70);
+  const escaped = terms.map(t => t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+  const parts = text.slice(start, end).split(new RegExp(`(${escaped.join("|")})`, "gi"));
+  const nodes: ReactNode[] = parts.map((part, i) =>
+    terms.includes(part.toLowerCase()) ? <mark key={i}>{part}</mark> : part,
+  );
+
+  return (
+    <div className="note-search-snippet">
+      {start > 0 && "…"}
+      {nodes}
+      {end < text.length && "…"}
+    </div>
+  );
+}
+
 const emptyNote = (): Omit<Note, "id" | "createdAt" | "updatedAt"> => ({
   title: "", content: "", category: "dsa", tags: []
 });
@@ -24,6 +51,7 @@ import Editor from "@components/Editor";
 
 export default function Notes() {
   const { state, dispatch } = useApp();
+  const { toast } = useToast();
   const { confirm } = useConfirm();
   const [category, setCategory] = useState<NoteCategory | "all">("all");
   const [search, setSearch] = useState("");
@@ -33,11 +61,23 @@ export default function Notes() {
   const [tagInput, setTagInput] = useState("");
   const saveTimer = useRef<any>(null);
 
-  const filtered = state.notes.filter(n => {
-    if (category !== "all" && n.category !== category) return false;
-    if (search && !n.title.toLowerCase().includes(search.toLowerCase()) && !n.content.toLowerCase().includes(search.toLowerCase())) return false;
-    return true;
-  });
+  // Plain text of every note, rebuilt only when notes change (search ignores HTML tags).
+  const plainText = useMemo(() => new Map(state.notes.map(n => [n.id, htmlToText(n.content)])), [state.notes]);
+  const terms = searchTerms(search);
+  const filtered = searchNotes(
+    state.notes.filter(n => category === "all" || n.category === category),
+    terms,
+    plainText,
+  );
+
+  const handleUploadImage = async (file: File): Promise<string | null> => {
+    try {
+      return await uploadNoteImage(file);
+    } catch (error) {
+      toast(error instanceof ImageUploadError ? error.message : "Image upload failed.", "error");
+      return null;
+    }
+  };
 
   const selectedNote = selected ? state.notes.find(n => n.id === selected) : null;
 
@@ -151,8 +191,24 @@ Note Content: ${form.content.replace(/<[^>]+>/g, '')}`;
         <button className="btn btn-primary w-full mb-16" onClick={startCreate}><Plus size={14} /> New Note</button>
         <div className="search-bar mb-16">
           <Search size={14} />
-          <input placeholder="Search notes…" value={search} onChange={e => setSearch(e.target.value)} />
+          <input
+            placeholder="Search title, tags, text…"
+            value={search}
+            onChange={e => setSearch(e.target.value)}
+            onKeyDown={e => e.key === "Escape" && setSearch("")}
+            aria-label="Search notes"
+          />
+          {search && (
+            <button className="btn btn-ghost btn-icon" onClick={() => setSearch("")} aria-label="Clear search">
+              <X size={12} />
+            </button>
+          )}
         </div>
+        {terms.length > 0 && (
+          <div className="text-muted" style={{ fontSize: "0.72rem", margin: "-8px 4px 12px" }}>
+            {filtered.length} {filtered.length === 1 ? "match" : "matches"}
+          </div>
+        )}
         <div className="mb-16">
           <div className="nav-section-label">Categories</div>
           {[{ key: "all" as const, label: "All Notes" }, ...CATEGORIES].map(c => (
@@ -202,7 +258,9 @@ Note Content: ${form.content.replace(/<[^>]+>/g, '')}`;
             >
               <div style={{ fontWeight: 600, fontSize: "0.82rem", marginBottom: 2 }}
                    className="truncate">{n.title}</div>
-              {n.content && (
+              {terms.length > 0 ? (
+                <Snippet text={plainText.get(n.id) ?? ""} terms={terms} />
+              ) : n.content && (
                 <div style={{
                   fontSize: "0.72rem",
                   color: "var(--text-secondary)",
@@ -212,7 +270,7 @@ Note Content: ${form.content.replace(/<[^>]+>/g, '')}`;
                   WebkitLineClamp: 1,
                   WebkitBoxOrient: "vertical"
                 }}>
-                  {n.content.replace(/<[^>]+>/g, "").slice(0, 80)}
+                  {(plainText.get(n.id) ?? "").slice(0, 80)}
                 </div>
               )}
               <div style={{ fontSize: "0.68rem", color: "var(--text-muted)" }}>{n.updatedAt.slice(0, 10)}</div>
@@ -222,7 +280,7 @@ Note Content: ${form.content.replace(/<[^>]+>/g, '')}`;
       </div>
 
       {/* Editor */}
-      <div className="card" style={{ display: "flex", flexDirection: "column", padding: "16px" }}>
+      <div className="card" style={{ display: "flex", flexDirection: "column", padding: "16px", minWidth: 0 }}>
         {(creating || selectedNote) ? (
           <>
             <div className="flex justify-between items-center mb-16">
@@ -274,7 +332,8 @@ Note Content: ${form.content.replace(/<[^>]+>/g, '')}`;
             <Editor 
               content={form.content} 
               onChange={(html) => setForm(f => ({ ...f, content: html }))}
-              placeholder="Write your note here..."
+              placeholder="Write your note here… Paste or drop images, add tables and code blocks."
+              onUploadImage={handleUploadImage}
             />
 
             {aiSummary && (

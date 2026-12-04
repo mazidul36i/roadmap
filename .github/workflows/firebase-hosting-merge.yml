@@ -1,6 +1,6 @@
 # Deploys Forge on every push to main:
 #   1. web app → Firebase Hosting (live channel)
-#   2. Cloud Functions + Firestore rules, when the deploy service account secret exists
+#   2. Cloud Functions + Firestore and Storage rules, when the deploy service account secret exists
 
 name: Deploy to Firebase on merge
 on:
@@ -31,12 +31,12 @@ jobs:
       # Needs a service account with Cloud Functions Admin, Service Account User,
       # Firebase Rules Admin and Artifact Registry Writer. Skipped until the
       # FIREBASE_DEPLOY_SERVICE_ACCOUNT secret is added.
-      - name: Deploy Cloud Functions and Firestore rules
+      - name: Deploy Cloud Functions, Firestore rules and Storage rules
         if: env.HAS_DEPLOY_SA == 'true'
         run: |
           echo "$DEPLOY_SA" > "$RUNNER_TEMP/deploy-sa.json"
           export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/deploy-sa.json"
           npm --prefix functions ci
-          npx --yes firebase-tools@14 deploy --only functions,firestore:rules --project gs-interview-prep --non-interactive --force
+          npx --yes firebase-tools@14 deploy --only functions,firestore:rules,storage --project gs-interview-prep --non-interactive --force
         env:
           DEPLOY_SA: ${{ secrets.FIREBASE_DEPLOY_SERVICE_ACCOUNT }}
