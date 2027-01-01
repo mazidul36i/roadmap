@@ -1,7 +1,7 @@
 // Single source of truth for shared vocabularies (topics, tags, tracks).
 // Pure data: no React imports, so it is safe to use from tests and lib code.
 
-import type { AppStatus, DSADifficulty, DSAPlatform, MockType, ResourceType, TrackId } from "@app-types/index";
+import type { AppStatus, DSADifficulty, DSAPlatform, ResourceType, TrackId } from "@app-types/index";
 
 // ─── Tracks ────────────────────────────────────────────────────────────────────
 
@@ -131,8 +131,6 @@ export const APP_STATUS_LABEL: Record<AppStatus, string> = Object.fromEntries(
 // ─── Misc ─────────────────────────────────────────────────────────────────────
 
 export const FOCUS_AREAS = ["DSA", "System Design", "Java & Spring", "Story Bank", "Applications", "Mock Interviews", "DevOps", "AI Engineering", "Resume", "Networking", "Other"];
-
-export const MOCK_TYPES: MockType[] = ["DSA", "System Design", "Behavioral", "Java", "Resume/Story"];
 
 export const RESOURCE_TYPES: ResourceType[] = ["article", "video", "pdf", "course", "tool", "repo"];
 

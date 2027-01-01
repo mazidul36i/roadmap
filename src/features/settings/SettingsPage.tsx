@@ -1,4 +1,4 @@
-import { useRef, useState, type CSSProperties } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import {
   BrainCircuit,
   CalendarRange,
@@ -21,6 +21,7 @@ import { useConfirm } from "@context/ConfirmationContext";
 import { Button, Card, CardHeader, Chip, Field, Input, PageHeader, ProgressBar, Segmented, Select, Switch } from "@ui/index";
 import { TRACKS } from "@content/taxonomy";
 import { DOC_WARN_BYTES, migrate } from "@lib/migrate";
+import { onAiUsage } from "@lib/ai";
 import { formatRelative, localDateKey } from "@lib/dates";
 import { initials } from "@lib/selectors";
 import type { ThemePreference, TrackId } from "@app-types/index";
@@ -45,6 +46,8 @@ export default function SettingsPage() {
   const { confirm } = useConfirm();
   const fileRef = useRef<HTMLInputElement>(null);
   const [leetcode, setLeetcode] = useState(state.leetcodeUsername ?? "");
+  const [aiUsage, setAiUsage] = useState<{ costUsd: number; capUsd: number } | null>(null);
+  useEffect(() => onAiUsage(setAiUsage), []);
   const { profile } = state;
 
   const toggleTrack = (id: TrackId) => {
@@ -220,6 +223,15 @@ export default function SettingsPage() {
                 toast(enabled ? "AI co-pilot on" : "AI co-pilot off", "info");
               }}
             />
+            {state.aiEnabled && aiUsage && (
+              <ProgressBar
+                label="AI spend today"
+                value={aiUsage.costUsd}
+                max={aiUsage.capUsd}
+                valueLabel={`$${aiUsage.costUsd.toFixed(2)} of $${aiUsage.capUsd.toFixed(2)}, resets at midnight UTC`}
+                color={aiUsage.costUsd > aiUsage.capUsd * 0.8 ? "var(--warning)" : undefined}
+              />
+            )}
           </Card>
 
           <Card as="section" id="integrations" className={s.section}>

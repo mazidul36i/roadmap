@@ -1,5 +1,5 @@
 import type { ReactElement, ReactNode } from "react";
-import { DropdownMenu, Popover as RPopover } from "radix-ui";
+import { DropdownMenu } from "radix-ui";
 import { cx } from "./cx";
 import s from "./Overlay.module.css";
 
@@ -47,27 +47,5 @@ export function Menu({ trigger, items, align = "end" }: MenuProps) {
         </DropdownMenu.Content>
       </DropdownMenu.Portal>
     </DropdownMenu.Root>
-  );
-}
-
-interface PopoverProps {
-  trigger: ReactElement;
-  children: ReactNode;
-  open?: boolean;
-  onOpenChange?: (open: boolean) => void;
-  align?: "start" | "center" | "end";
-  side?: "top" | "right" | "bottom" | "left";
-}
-
-export function Popover({ trigger, children, open, onOpenChange, align = "start", side = "bottom" }: PopoverProps) {
-  return (
-    <RPopover.Root open={open} onOpenChange={onOpenChange}>
-      <RPopover.Trigger asChild>{trigger}</RPopover.Trigger>
-      <RPopover.Portal>
-        <RPopover.Content className={s.popover} align={align} side={side} sideOffset={8} collisionPadding={12}>
-          {children}
-        </RPopover.Content>
-      </RPopover.Portal>
-    </RPopover.Root>
   );
 }

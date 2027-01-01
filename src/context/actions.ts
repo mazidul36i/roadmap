@@ -100,4 +100,3 @@ export type Action =
   | { type: "SET_START_DATE"; date: string }
   | { type: "MARK_SEEN"; key: string };
 
-export type ActionType = Action["type"];

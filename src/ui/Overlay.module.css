@@ -1,4 +1,4 @@
-/* Shared styling for Radix overlays: tooltip, dialog, sheet, popover, menu. */
+/* Shared styling for Radix overlays: tooltip, dialog, sheet, menu. */
 
 /* ── Tooltip ───────────────────────────────────────────────── */
 .tooltip {
@@ -117,8 +117,7 @@
   padding: var(--space-5) var(--space-6);
 }
 
-/* ── Popover & menu ────────────────────────────────────────── */
-.popover,
+/* ── Menu ─────────────────────────────────────────────────── */
 .menu {
   z-index: var(--z-modal);
   min-width: 200px;
@@ -128,10 +127,6 @@
   border-radius: var(--r-md);
   box-shadow: var(--elev-3);
   animation: pop-in var(--dur-fast) var(--ease-out);
-}
-
-.popover {
-  padding: var(--space-4);
 }
 
 .menuItem {

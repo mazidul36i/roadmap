@@ -4,7 +4,6 @@ import { db } from "@lib/firebase";
 import { useAuth } from "./AuthContext";
 import type { AppState, Week } from "@app-types/index";
 import { createEmptyState, migrate, SCHEMA_VERSION } from "@lib/migrate";
-import { diffDays, localDateKey } from "@lib/dates";
 import { rootReducer } from "./rootReducer";
 import type { Action } from "./actions";
 
@@ -216,23 +215,8 @@ export function useApp() {
 }
 
 // ─── COMPUTED SELECTORS (kept for pages not yet migrated to lib/selectors) ─────
-export function computeProgress(weeks: Week[]) {
-  const allTasks = weeks.flatMap(w => w.tasks);
-  const done = allTasks.filter(t => t.status === "done").length;
-  return allTasks.length > 0 ? Math.round((done / allTasks.length) * 100) : 0;
-}
-
 export function computeWeekProgress(week: Week) {
   const done = week.tasks.filter(t => t.status === "done").length;
   return week.tasks.length > 0 ? Math.round((done / week.tasks.length) * 100) : 0;
 }
 
-/**
- * 1-based sprint number for today. Clamped to the sprints that exist (never to
- * a hard-coded 8), so campaigns that grow past their original plan keep working.
- */
-export function getCurrentWeek(startDate: string, weekCount: number = Number.POSITIVE_INFINITY): number {
-  const elapsed = Math.max(0, diffDays(startDate, localDateKey()));
-  const current = Math.floor(elapsed / 7) + 1;
-  return Math.max(1, Math.min(current, Math.max(1, weekCount)));
-}

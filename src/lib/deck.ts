@@ -227,6 +227,3 @@ export function nextDueAt(state: AppState, now: Date = new Date()): Date | null 
   return best === null ? null : new Date(best);
 }
 
-export function deckSize(state: AppState): number {
-  return liveKeys(state, localDateKey()).size;
-}

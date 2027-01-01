@@ -44,9 +44,6 @@ interface PracticeSource {
 
 const POINTS = { Easy: 1, Medium: 2, Hard: 3 } as const;
 
-/** SRS key for a built-in lesson card. */
-export const lessonCardKey = (lessonId: string, cardId: string) => `lesson:${lessonId}:${cardId}`;
-
 /** Skills a logged problem counts towards. */
 export function problemSkills(p: DSAProblem): string[] {
   const skills = new Set<string>();

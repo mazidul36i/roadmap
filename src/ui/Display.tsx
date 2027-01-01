@@ -85,16 +85,15 @@ interface BadgeProps {
   /** Arbitrary colour (e.g. a track var); overrides tone. */
   color?: string;
   icon?: ReactNode;
-  outline?: boolean;
   children: ReactNode;
   className?: string;
   title?: string;
 }
 
-export function Badge({ tone = "neutral", color, icon, outline, children, className, title }: BadgeProps) {
+export function Badge({ tone = "neutral", color, icon, children, className, title }: BadgeProps) {
   return (
     <span
-      className={cx(s.badge, color ? s["tone-custom"] : s[`tone-${tone}`], outline && s.outline, className)}
+      className={cx(s.badge, color ? s["tone-custom"] : s[`tone-${tone}`], className)}
       style={color ? ({ "--accent": color } as CSSProperties) : undefined}
       title={title}
     >

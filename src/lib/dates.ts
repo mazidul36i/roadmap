@@ -45,19 +45,9 @@ export function lastNDays(count: number, end: string = localDateKey()): string[]
 }
 
 const shortFmt = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric" });
-const longFmt = new Intl.DateTimeFormat(undefined, { weekday: "long", month: "long", day: "numeric" });
-const weekdayFmt = new Intl.DateTimeFormat(undefined, { weekday: "short" });
 
 export function formatShort(key: string): string {
   return shortFmt.format(parseDateKey(key));
-}
-
-export function formatLong(key: string): string {
-  return longFmt.format(parseDateKey(key));
-}
-
-export function formatWeekday(key: string): string {
-  return weekdayFmt.format(parseDateKey(key));
 }
 
 /** "Today", "Yesterday", "Tomorrow", "in 3 days", "4 days ago", or a short date. */

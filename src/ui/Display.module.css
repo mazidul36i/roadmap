@@ -85,11 +85,6 @@
   font-variant-numeric: tabular-nums;
 }
 
-.badge.outline {
-  background: transparent;
-  border: 1px solid color-mix(in srgb, var(--tone) 40%, transparent);
-}
-
 .tone-neutral { --tone: var(--text-2); }
 .tone-brand { --tone: var(--brand-text); }
 .tone-success { --tone: var(--success); }
