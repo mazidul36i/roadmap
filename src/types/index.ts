@@ -148,7 +148,7 @@ export interface SDReview {
   at: string; // ISO
 }
 
-export type AppStatus = "wishlist" | "applied" | "referred" | "interview-scheduled" | "technical-round" | "system-design-round" | "offer" | "rejected";
+export type AppStatus = "wishlist" | "applied" | "referred" | "interview-scheduled" | "technical-round" | "system-design-round" | "offer" | "rejected" | "withdrawn";
 
 export interface InterviewDate {
   id: string;

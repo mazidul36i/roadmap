@@ -88,7 +88,7 @@ function ComingUpCard() {
         .slice(0, 4),
     [state.applications, today],
   );
-  const active = state.applications.filter(a => !["offer", "rejected", "wishlist"].includes(a.status)).length;
+  const active = state.applications.filter(a => !["offer", "rejected", "withdrawn", "wishlist"].includes(a.status)).length;
   const target = state.profile.targetDate;
 
   return (

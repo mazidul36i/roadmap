@@ -121,6 +121,7 @@ export const APP_STATUSES: { key: AppStatus; label: string }[] = [
   { key: "system-design-round", label: "System design round" },
   { key: "offer", label: "Offer" },
   { key: "rejected", label: "Rejected" },
+  { key: "withdrawn", label: "Withdrawn" },
 ];
 
 export const APP_STATUS_LABEL: Record<AppStatus, string> = Object.fromEntries(

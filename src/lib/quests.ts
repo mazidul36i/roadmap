@@ -72,7 +72,7 @@ export function generateQuests(state: AppState, date: string, ctx: QuestContext)
 
   // 3. Rotating: keep the rest of interview prep warm.
   const used = new Set(items.map(i => i.kind));
-  const activeApps = state.applications.some(a => !["offer", "rejected", "wishlist"].includes(a.status));
+  const activeApps = state.applications.some(a => !["offer", "rejected", "withdrawn", "wishlist"].includes(a.status));
   const rotation: Array<[QuestKind, string, string]> = [];
   if (state.storyCards.length) rotation.push(["story", "Rehearse a STAR story out loud", "/practice/stories"]);
   if (ctx.arcade) rotation.push(["arcade", "Play one arcade round", "/arcade"]);
