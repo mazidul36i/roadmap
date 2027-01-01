@@ -1,6 +1,6 @@
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect, useRef } from "react";
 import { motion, AnimatePresence, LayoutGroup } from "framer-motion";
-import { Plus, Search, X, GripVertical, ExternalLink } from "lucide-react";
+import { Plus, Search, X, GripVertical, ExternalLink, MapPin, Clock, UserRound, CalendarDays, LayoutGrid, List, Building2, ArrowUpDown } from "lucide-react";
 import {
   DndContext,
   DragOverlay,
@@ -25,10 +25,16 @@ import {
 import { useDroppable } from "@dnd-kit/core";
 import { CSS } from "@dnd-kit/utilities";
 import { uid, useApp } from "@context/AppContext";
-import { useConfirm } from "@context/ConfirmationContext";
 import type { Application, AppStatus, InterviewDate } from "@app-types/index";
 import { useNavigate } from "react-router-dom";
 import { trackerUrlFor } from "@lib/tracker";
+import { useLocalStorage } from "@lib/hooks/useLocalStorage";
+import {
+  CLOSED_STATUSES, filterApps, groupByCompany, nextInterview, pipelineStats, relativeDay, shortDate, sortApps,
+  type AddedWithin, type SortKey,
+} from "@lib/pipeline";
+import { cx } from "@ui/index";
+import p from "./Pipeline.module.css";
 
 const STATUSES: { key: AppStatus; label: string; color: string }[] = [
   { key: "wishlist", label: "Wishlist", color: "var(--text-muted)" },
@@ -150,28 +156,98 @@ function AppModal({ app, onClose, onSave }: {
   );
 }
 
+/** A stable hue per company so the same company always gets the same badge colour. */
+function hueFor(name: string): number {
+  let h = 0;
+  for (const ch of name.toLowerCase()) h = (h * 31 + ch.charCodeAt(0)) % 360;
+  return h;
+}
+
+function CompanyAvatar({ name, size = 28 }: { name: string; size?: number }) {
+  const letter = (name.trim()[0] || "?").toUpperCase();
+  const hue = hueFor(name);
+  return (
+    <span
+      className={p.avatar}
+      style={{ width: size, height: size, fontSize: size * 0.45, background: `hsl(${hue} 55% 45% / 0.18)`, color: `hsl(${hue} 65% 62%)` }}
+      aria-hidden
+    >
+      {letter}
+    </span>
+  );
+}
+
+const statusInfo = (key: AppStatus) => STATUSES.find(s => s.key === key) ?? STATUSES[0];
+
+function StatusPill({ status }: { status: AppStatus }) {
+  const s = statusInfo(status);
+  return (
+    <span className={p.pill} style={{ color: s.color, borderColor: `color-mix(in srgb, ${s.color} 40%, transparent)` }}>
+      <span className={p.dot} style={{ background: s.color }} />
+      {s.label}
+    </span>
+  );
+}
+
+function TrackerButton({ app, compact = false }: { app: Application; compact?: boolean }) {
+  const link = trackerUrlFor(app);
+  if (!link) return null;
+  return (
+    <a
+      className={cx("btn btn-secondary btn-sm", p.trackerBtn)}
+      href={link}
+      target="_blank"
+      rel="noopener noreferrer"
+      title={link}
+      aria-label={`Open tracker for ${app.company}`}
+      onClick={e => e.stopPropagation()}
+      onPointerDown={e => e.stopPropagation()}
+      onKeyDown={e => e.stopPropagation()}
+    >
+      <ExternalLink size={11} />{!compact && " Tracker"}
+    </a>
+  );
+}
+
+function InterviewChip({ app }: { app: Application }) {
+  const next = nextInterview(app);
+  if (next === null) return null;
+  const soon = next - Date.now() < 3 * 24 * 60 * 60 * 1000;
+  return (
+    <span className={cx(p.chip, soon && p.chipSoon)} title="Next interview">
+      <CalendarDays size={11} /> {shortDate(next)}
+    </span>
+  );
+}
+
+function StatusSelect({ app, onChange }: { app: Application; onChange: (s: AppStatus) => void }) {
+  return (
+    <select
+      className={cx("form-select", p.statusSelect)}
+      value={app.status}
+      aria-label={`Status for ${app.company}`}
+      onClick={e => e.stopPropagation()}
+      onPointerDown={e => e.stopPropagation()}
+      onKeyDown={e => e.stopPropagation()}
+      onChange={e => onChange(e.target.value as AppStatus)}
+    >
+      {STATUSES.map(s2 => <option key={s2.key} value={s2.key}>{s2.label}</option>)}
+    </select>
+  );
+}
+
 function SortableCard({
   app,
   onClick,
-  onDelete,
   onStatusChange,
   isOverlay = false
 }: {
   app: Application;
   onClick: () => void;
-  onDelete: () => void;
   onStatusChange: (s: AppStatus) => void;
   isOverlay?: boolean;
 }) {
-  const {
-    attributes,
-    listeners,
-    setNodeRef,
-    transform,
-    transition,
-    isDragging
-  } = useSortable({ id: app.id });
-  const trackerLink = trackerUrlFor(app);
+  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: app.id });
 
   const style = {
     transform: CSS.Translate.toString(transform),
@@ -179,11 +255,12 @@ function SortableCard({
     opacity: isDragging ? 0.4 : 1,
     touchAction: 'none'
   };
+  const added = relativeDay(app.createdAt);
 
   return (
     <div ref={setNodeRef} style={style} {...attributes}>
       <motion.div
-        className={`kanban-card ${isOverlay ? 'is-overlay' : ''}`}
+        className={`kanban-card ${p.card} ${isOverlay ? 'is-overlay' : ''}`}
         onClick={onClick}
         role="button"
         tabIndex={0}
@@ -196,47 +273,32 @@ function SortableCard({
         aria-label={`View details for ${app.company}`}
         whileHover={!isOverlay ? { y: -2, boxShadow: "0 8px 16px rgba(0,0,0,0.1)" } : {}}
       >
-        <div className="flex items-center justify-between mb-4">
-          <div style={{ fontWeight: 700, fontSize: "0.85rem" }}>{app.company}</div>
+        <div className={p.cardTop}>
+          <CompanyAvatar name={app.company} />
+          <div className={p.cardTitle}>
+            <div className={p.company} title={app.company}>{app.company || "Untitled"}</div>
+            <div className={p.role} title={app.role}>{app.role}</div>
+          </div>
           <div {...listeners} className="drag-handle" style={{ cursor: 'grab', color: 'var(--text-muted)' }}>
             <GripVertical size={14} />
           </div>
         </div>
-        <div style={{ fontSize: "0.78rem", color: "var(--text-muted)", marginBottom: 6 }}>{app.role}</div>
-        {app.comp && <div style={{ fontSize: "0.72rem", color: "var(--success)" }}>{app.comp}</div>}
-        {app.referral && <div
-          style={{ fontSize: "0.68rem", color: "var(--accent-light)", marginTop: 4 }}>👤 {app.referral}</div>}
-        {app.dates.length > 0 && (
-          <div style={{ fontSize: "0.68rem", color: "var(--warning)", marginTop: 4 }}>
-            📅 {app.dates[app.dates.length - 1].date}
+        {(app.location || added) && (
+          <div className={p.meta}>
+            {app.location && <span title={app.location}><MapPin size={11} /> {app.location}</span>}
+            {added && <span title={`Added ${new Date(app.createdAt).toLocaleString()}`}><Clock size={11} /> {added}</span>}
           </div>
         )}
-        <div className="flex gap-4" style={{ marginTop: 8 }}>
-          <select
-            className="form-select"
-            style={{ fontSize: "0.68rem", padding: "2px 4px" }}
-            value={app.status}
-            onClick={e => e.stopPropagation()}
-            onChange={e => onStatusChange(e.target.value as AppStatus)}
-          >
-            {STATUSES.map(s2 => <option key={s2.key} value={s2.key}>{s2.label}</option>)}
-          </select>
-          {trackerLink && (
-            <a
-              className="btn btn-secondary btn-sm"
-              style={{ fontSize: "0.68rem", padding: "2px 8px", whiteSpace: "nowrap" }}
-              href={trackerLink}
-              target="_blank"
-              rel="noopener noreferrer"
-              title={trackerLink}
-              aria-label={`Open tracker for ${app.company}`}
-              onClick={e => e.stopPropagation()}
-              onPointerDown={e => e.stopPropagation()}
-              onKeyDown={e => e.stopPropagation()}
-            >
-              <ExternalLink size={11} /> Tracker
-            </a>
-          )}
+        {(app.comp || app.referral || nextInterview(app) !== null) && (
+          <div className={p.chips}>
+            <InterviewChip app={app} />
+            {app.comp && <span className={cx(p.chip, p.chipComp)} title="Comp">{app.comp}</span>}
+            {app.referral && <span className={cx(p.chip, p.chipRef)} title={`Referral: ${app.referral}`}><UserRound size={11} /> {app.referral}</span>}
+          </div>
+        )}
+        <div className={p.cardActions}>
+          <StatusSelect app={app} onChange={onStatusChange} />
+          <TrackerButton app={app} />
         </div>
       </motion.div>
     </div>
@@ -248,35 +310,28 @@ function DroppableColumn({
   apps,
   onAdd,
   onCardClick,
-  onCardDelete,
   onStatusChange
 }: {
   status: typeof STATUSES[0];
   apps: Application[];
   onAdd: () => void;
   onCardClick: (a: Application) => void;
-  onCardDelete: (a: Application) => void;
   onStatusChange: (id: string, s: AppStatus) => void;
 }) {
-  const { setNodeRef, isOver } = useDroppable({
-    id: status.key,
-  });
+  const { setNodeRef, isOver } = useDroppable({ id: status.key });
 
   return (
-    <div 
-      ref={setNodeRef} 
-      className={`kanban-col ${isOver ? 'drag-over' : ''}`}
-    >
+    <div ref={setNodeRef} className={`kanban-col ${isOver ? 'drag-over' : ''}`}>
       <div className="kanban-col-header" style={{ color: status.color }}>
         <div className="flex items-center gap-8">
           {status.label}
           <span className="badge badge-muted">{apps.length}</span>
         </div>
-        <button className="btn btn-ghost btn-icon" style={{ padding: 4 }} onClick={onAdd}>
+        <button className="btn btn-ghost btn-icon" style={{ padding: 4 }} onClick={onAdd} aria-label={`Add to ${status.label}`}>
           <Plus size={14} />
         </button>
       </div>
-      
+
       <div className="kanban-col-content">
         <SortableContext items={apps.map(a => a.id)} strategy={verticalListSortingStrategy}>
           {apps.map(app => (
@@ -284,37 +339,152 @@ function DroppableColumn({
               key={app.id}
               app={app}
               onClick={() => onCardClick(app)}
-              onDelete={() => onCardDelete(app)}
               onStatusChange={(s) => onStatusChange(app.id, s)}
             />
           ))}
         </SortableContext>
-        {apps.length === 0 && (
-          <div style={{
-            fontSize: "0.72rem",
-            color: "var(--text-muted)",
-            textAlign: "center",
-            padding: "16px 8px",
-            border: "1px dashed var(--border)",
-            borderRadius: "var(--radius-sm)",
-            lineHeight: 1.5
-          }}>
-            No applications yet
-          </div>
-        )}
+        {apps.length === 0 && <div className={p.emptyCol}>Nothing here</div>}
       </div>
     </div>
   );
 }
 
+function ListView({ apps, onOpen, onStatusChange }: {
+  apps: Application[];
+  onOpen: (a: Application) => void;
+  onStatusChange: (id: string, s: AppStatus) => void;
+}) {
+  return (
+    <div className={p.tableWrap}>
+      <table className={p.table}>
+        <thead>
+          <tr>
+            <th>Company</th>
+            <th>Role</th>
+            <th className={p.hideSm}>Location</th>
+            <th>Status</th>
+            <th className={p.hideSm}>Added</th>
+            <th className={p.hideMd}>Next interview</th>
+            <th className={p.hideMd}>Comp</th>
+            <th aria-label="Tracker" />
+          </tr>
+        </thead>
+        <tbody>
+          {apps.map(a => {
+            const next = nextInterview(a);
+            return (
+              <tr key={a.id} onClick={() => onOpen(a)} tabIndex={0}
+                  onKeyDown={e => { if (e.key === "Enter") onOpen(a); }}>
+                <td>
+                  <div className={p.cellCompany}>
+                    <CompanyAvatar name={a.company} size={24} />
+                    <span title={a.company}>{a.company || "Untitled"}</span>
+                  </div>
+                </td>
+                <td className={p.cellRole} title={a.role}>{a.role}</td>
+                <td className={cx(p.hideSm, p.cellMuted)} title={a.location}>{a.location}</td>
+                <td><StatusSelect app={a} onChange={s => onStatusChange(a.id, s)} /></td>
+                <td className={cx(p.hideSm, p.cellMuted)} title={a.createdAt ? new Date(a.createdAt).toLocaleString() : ""}>{relativeDay(a.createdAt)}</td>
+                <td className={cx(p.hideMd, p.cellMuted)}>{next !== null ? shortDate(next) : ""}</td>
+                <td className={cx(p.hideMd, p.cellMuted)}>{a.comp}</td>
+                <td className={p.cellTracker}><TrackerButton app={a} compact /></td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+function CompaniesView({ apps, sort, onOpen }: {
+  apps: Application[];
+  sort: SortKey;
+  onOpen: (a: Application) => void;
+}) {
+  const groups = useMemo(() => {
+    const g = groupByCompany(apps);
+    if (sort === "company") g.sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: "base" }));
+    if (sort === "oldest") g.reverse();
+    return g;
+  }, [apps, sort]);
+
+  return (
+    <div className={p.companyGrid}>
+      {groups.map(g => (
+        <section key={g.key} className={p.companyCard}>
+          <header className={p.companyHead}>
+            <CompanyAvatar name={g.name} size={32} />
+            <div className={p.cardTitle}>
+              <div className={p.company}>{g.name}</div>
+              <div className={p.role}>
+                {g.apps.length} {g.apps.length === 1 ? "application" : "applications"}
+                {g.active > 0 && ` · ${g.active} active`}
+                {g.lastAdded > 0 && ` · last ${relativeDay(new Date(g.lastAdded).toISOString())}`}
+              </div>
+            </div>
+          </header>
+          <ul className={p.companyApps}>
+            {sortApps(g.apps, sort === "company" ? "newest" : sort).map(a => (
+              <li key={a.id} onClick={() => onOpen(a)} tabIndex={0} onKeyDown={e => { if (e.key === "Enter") onOpen(a); }}>
+                <div className={p.companyAppMain}>
+                  <span className={p.companyAppRole} title={a.role}>{a.role || "Untitled role"}</span>
+                  <span className={p.cellMuted}>{[a.location, relativeDay(a.createdAt)].filter(Boolean).join(" · ")}</span>
+                </div>
+                <StatusPill status={a.status} />
+                <TrackerButton app={a} compact />
+              </li>
+            ))}
+          </ul>
+        </section>
+      ))}
+    </div>
+  );
+}
+
+type View = "board" | "list" | "companies";
+
+const SORTS: { key: SortKey; label: string }[] = [
+  { key: "newest", label: "Newest first" },
+  { key: "oldest", label: "Oldest first" },
+  { key: "company", label: "Company A-Z" },
+  { key: "stage", label: "Furthest stage" },
+  { key: "next-interview", label: "Next interview" },
+];
+
+const ADDED: { key: AddedWithin; label: string }[] = [
+  { key: "any", label: "Any time" },
+  { key: "7d", label: "Last 7 days" },
+  { key: "30d", label: "Last 30 days" },
+  { key: "90d", label: "Last 90 days" },
+];
+
 export default function Applications() {
   const { state, dispatch } = useApp();
-  const { confirm } = useConfirm();
   const navigate = useNavigate();
   const [modal, setModal] = useState<(Partial<Application> & { id?: string }) | null>(null);
   const [activeId, setActiveId] = useState<string | null>(null);
-  const [search, setSearch] = useState("");
-  const [filterStatus, setFilterStatus] = useState<AppStatus | "">("");
+  const [query, setQuery] = useState("");
+  const [statuses, setStatuses] = useState<AppStatus[]>([]);
+  const [view, setView] = useLocalStorage<View>("forge:career:view", "board");
+  const [sort, setSort] = useLocalStorage<SortKey>("forge:career:sort", "newest");
+  const [addedWithin, setAddedWithin] = useLocalStorage<AddedWithin>("forge:career:added", "any");
+  const [hideClosed, setHideClosed] = useLocalStorage<boolean>("forge:career:hideClosed", false);
+  const searchRef = useRef<HTMLInputElement>(null);
+
+  // "/" jumps to search, like most list apps.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const t = e.target as HTMLElement | null;
+      const typing = t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT" || t.isContentEditable);
+      if (e.key === "/" && !typing && !e.metaKey && !e.ctrlKey) {
+        e.preventDefault();
+        searchRef.current?.focus();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
 
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
@@ -327,155 +497,183 @@ export default function Applications() {
     else dispatch({ type: "ADD_APPLICATION", app: { ...a, id: uid(), createdAt: now } });
   };
 
-  const filtered = state.applications.filter(a => {
-    if (filterStatus && a.status !== filterStatus) return false;
-    if (search && !a.company.toLowerCase().includes(search.toLowerCase()) && !a.role.toLowerCase().includes(search.toLowerCase())) return false;
+  const stats = useMemo(() => pipelineStats(state.applications), [state.applications]);
+  const counts = useMemo(() => {
+    const c: Partial<Record<AppStatus, number>> = {};
+    for (const a of state.applications) c[a.status] = (c[a.status] ?? 0) + 1;
+    return c;
+  }, [state.applications]);
+
+  const visible = useMemo(
+    () => sortApps(filterApps(state.applications, { query, statuses, addedWithin, hideClosed }), sort),
+    [state.applications, query, statuses, addedWithin, hideClosed, sort],
+  );
+
+  const boardColumns = STATUSES.filter(s => {
+    if (statuses.length) return statuses.includes(s.key);
+    if (hideClosed) return !CLOSED_STATUSES.includes(s.key);
     return true;
   });
 
-  const handleDragStart = (event: DragStartEvent) => {
-    setActiveId(event.active.id as string);
-  };
+  const filtersOn = !!query || statuses.length > 0 || addedWithin !== "any" || hideClosed;
+  const clearAll = () => { setQuery(""); setStatuses([]); setAddedWithin("any"); setHideClosed(false); };
+  const toggleStatus = (k: AppStatus) => setStatuses(list => list.includes(k) ? list.filter(x => x !== k) : [...list, k]);
+  const open = (a: Application) => navigate(`/career/${a.id}`);
+  const setStatus = (id: string, status: AppStatus) => dispatch({ type: "UPDATE_APPLICATION_STATUS", id, status });
+
+  const handleDragStart = (event: DragStartEvent) => setActiveId(event.active.id as string);
 
   const handleDragOver = (event: DragOverEvent) => {
     const { active, over } = event;
     if (!over) return;
-
-    const activeId = active.id as string;
-    const overId = over.id as string;
-
-    const activeApp = state.applications.find(a => a.id === activeId);
+    const activeApp = state.applications.find(a => a.id === active.id);
     if (!activeApp) return;
-
-    // Check if dragging over a column or a card
-    const overStatus = STATUSES.find(s => s.key === overId);
-    
+    const overStatus = STATUSES.find(s => s.key === over.id);
     if (overStatus) {
-      // Dragging over empty column
-      if (activeApp.status !== overStatus.key) {
-        dispatch({ type: "UPDATE_APPLICATION_STATUS", id: activeId, status: overStatus.key as AppStatus });
-      }
+      if (activeApp.status !== overStatus.key) setStatus(activeApp.id, overStatus.key);
     } else {
-      // Dragging over another card
-      const overApp = state.applications.find(a => a.id === overId);
-      if (overApp && activeApp.status !== overApp.status) {
-        dispatch({ type: "UPDATE_APPLICATION_STATUS", id: activeId, status: overApp.status });
-      }
+      const overApp = state.applications.find(a => a.id === over.id);
+      if (overApp && activeApp.status !== overApp.status) setStatus(activeApp.id, overApp.status);
     }
   };
 
-  const handleDragEnd = (event: DragEndEvent) => {
-    const { active, over } = event;
-    setActiveId(null);
-
-    if (!over) return;
-
-    if (active.id !== over.id) {
-      // Here we would ideally reorder within the column if our AppContext supported it.
-      // For now, we'll just ensure the status is updated (which handleDragOver already does).
-    }
-  };
+  const handleDragEnd = (_event: DragEndEvent) => setActiveId(null);
 
   const activeApp = activeId ? state.applications.find(a => a.id === activeId) : null;
 
   return (
-    <div>
-      <div className="page-header" style={{ justifyContent: "flex-end", marginBottom: 20 }}>
-        <button className="btn btn-primary" onClick={() => navigate("/applications/new")}>
+    <div className={p.page}>
+      {/* Headline numbers */}
+      <div className={p.header}>
+        <div className={p.stats}>
+          <Stat label="Total" value={stats.total} />
+          <Stat label="Active" value={stats.active} />
+          <Stat label="Added this week" value={stats.addedThisWeek} />
+          <Stat label="Interviewing" value={stats.interviewing} tone="var(--warning)" />
+          <Stat label="Offers" value={stats.offers} tone="var(--success)" />
+        </div>
+        <button className="btn btn-primary" onClick={() => navigate("/career/new")}>
           <Plus size={14} /> Add Application
         </button>
       </div>
 
-      {/* Status counts */}
-      <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 20 }}>
-        {STATUSES.map(s => {
-          const cnt = state.applications.filter(a => a.status === s.key).length;
-          if (!cnt) return null;
-          return (
-            <div key={s.key} className="card" style={{
-              padding: "8px 14px",
-              display: "flex",
-              alignItems: "center",
-              gap: 8,
-              cursor: "pointer",
-              borderColor: filterStatus === s.key ? s.color : undefined
-            }}
-                 onClick={() => setFilterStatus(filterStatus === s.key ? "" : s.key)}>
-              <span style={{ width: 8, height: 8, borderRadius: "50%", background: s.color, flexShrink: 0 }} />
-              <span style={{ fontSize: "0.78rem", fontWeight: 600 }}>{s.label}</span>
-              <span className="badge badge-muted" style={{ fontSize: "0.68rem" }}>{cnt}</span>
-            </div>
-          );
-        })}
-      </div>
-
-      {/* Filters */}
-      <div className="flex gap-8 mb-16">
-        <div className="search-bar" style={{ flex: 1, maxWidth: 300 }}>
+      {/* Toolbar */}
+      <div className={p.toolbar}>
+        <div className={cx("search-bar", p.search)}>
           <Search size={14} />
-          <input placeholder="Search company or role…" value={search} onChange={e => setSearch(e.target.value)} />
+          <input
+            ref={searchRef}
+            placeholder="Search company, role, location, notes…  ( / )"
+            value={query}
+            onChange={e => setQuery(e.target.value)}
+            onKeyDown={e => { if (e.key === "Escape") { setQuery(""); e.currentTarget.blur(); } }}
+            aria-label="Search applications"
+          />
+          {query && (
+            <button className={p.clearSearch} onClick={() => setQuery("")} aria-label="Clear search"><X size={14} /></button>
+          )}
         </div>
-        {filterStatus &&
-          <button className="btn btn-ghost btn-sm" onClick={() => setFilterStatus("")}>Clear filter</button>}
-      </div>
 
-      {/* Kanban board */}
-      <DndContext
-        sensors={sensors}
-        collisionDetection={closestCorners}
-        measuring={{
-          droppable: {
-            strategy: MeasuringStrategy.Always,
-          },
-        }}
-        onDragStart={handleDragStart}
-        onDragOver={handleDragOver}
-        onDragEnd={handleDragEnd}
-      >
-        <div className="kanban-board">
-          {STATUSES.map(s => (
-            <DroppableColumn
-              key={s.key}
-              status={s}
-              apps={filtered.filter(a => a.status === s.key)}
-              onAdd={() => navigate(`/applications/new?status=${s.key}`)}
-              onCardClick={(app) => navigate(`/applications/${app.id}`)}
-              onCardDelete={(app) => confirm({
-                title: "Delete Application",
-                message: `Are you sure you want to delete your application for "${app.company}"?`,
-                type: "danger",
-                confirmText: "Delete",
-                onConfirm: () => dispatch({ type: "DELETE_APPLICATION", id: app.id })
-              })}
-              onStatusChange={(id, status) => dispatch({ type: "UPDATE_APPLICATION_STATUS", id, status })}
-            />
+        <div className={p.segmented} role="tablist" aria-label="View">
+          {([["board", "Board", LayoutGrid], ["list", "List", List], ["companies", "Companies", Building2]] as const).map(([k, label, Icon]) => (
+            <button key={k} role="tab" aria-selected={view === k} className={cx(p.segment, view === k && p.segmentOn)} onClick={() => setView(k)}>
+              <Icon size={14} /> <span>{label}</span>
+            </button>
           ))}
         </div>
 
-        <DragOverlay dropAnimation={{
-          sideEffects: defaultDropAnimationSideEffects({
-            styles: {
-              active: {
-                opacity: '0.4',
-              },
-            },
-          }),
-        }}>
-          {activeApp ? (
-            <SortableCard
-              app={activeApp}
-              onClick={() => {}}
-              onDelete={() => {}}
-              onStatusChange={() => {}}
-              isOverlay
-            />
-          ) : null}
-        </DragOverlay>
-      </DndContext>
+        <label className={p.control}>
+          <ArrowUpDown size={13} />
+          <select className="form-select" value={sort} onChange={e => setSort(e.target.value as SortKey)} aria-label="Sort by">
+            {SORTS.map(s => <option key={s.key} value={s.key}>{s.label}</option>)}
+          </select>
+        </label>
+
+        <label className={p.control}>
+          <Clock size={13} />
+          <select className="form-select" value={addedWithin} onChange={e => setAddedWithin(e.target.value as AddedWithin)} aria-label="Added within">
+            {ADDED.map(s => <option key={s.key} value={s.key}>{s.label}</option>)}
+          </select>
+        </label>
+
+        <label className={p.toggle}>
+          <input type="checkbox" checked={hideClosed} onChange={e => setHideClosed(e.target.checked)} />
+          Hide offer, rejected and withdrawn
+        </label>
+      </div>
+
+      {/* Status filter chips (pick several) */}
+      <div className={p.statusChips}>
+        {STATUSES.filter(s => counts[s.key]).map(s => {
+          const on = statuses.includes(s.key);
+          return (
+            <button key={s.key} className={cx(p.statusChip, on && p.statusChipOn)} style={on ? { borderColor: s.color } : undefined}
+                    onClick={() => toggleStatus(s.key)} aria-pressed={on}>
+              <span className={p.dot} style={{ background: s.color }} />
+              {s.label}
+              <span className={p.count}>{counts[s.key]}</span>
+            </button>
+          );
+        })}
+        {filtersOn && (
+          <span className={p.resultNote}>
+            Showing {visible.length} of {state.applications.length}
+            <button className="btn btn-ghost btn-sm" onClick={clearAll}>Clear filters</button>
+          </span>
+        )}
+      </div>
+
+      {visible.length === 0 && state.applications.length > 0 && (
+        <div className={p.empty}>No applications match these filters.</div>
+      )}
+
+      {view === "list" && visible.length > 0 && <ListView apps={visible} onOpen={open} onStatusChange={setStatus} />}
+      {view === "companies" && visible.length > 0 && <CompaniesView apps={visible} sort={sort} onOpen={open} />}
+
+      {view === "board" && (
+        <DndContext
+          sensors={sensors}
+          collisionDetection={closestCorners}
+          measuring={{ droppable: { strategy: MeasuringStrategy.Always } }}
+          onDragStart={handleDragStart}
+          onDragOver={handleDragOver}
+          onDragEnd={handleDragEnd}
+        >
+          <div className="kanban-board">
+            {boardColumns.map(s => (
+              <DroppableColumn
+                key={s.key}
+                status={s}
+                apps={visible.filter(a => a.status === s.key)}
+                onAdd={() => navigate(`/career/new?status=${s.key}`)}
+                onCardClick={open}
+                onStatusChange={setStatus}
+              />
+            ))}
+          </div>
+
+          <DragOverlay dropAnimation={{
+            sideEffects: defaultDropAnimationSideEffects({ styles: { active: { opacity: '0.4' } } }),
+          }}>
+            {activeApp ? (
+              <SortableCard app={activeApp} onClick={() => {}} onStatusChange={() => {}} isOverlay />
+            ) : null}
+          </DragOverlay>
+        </DndContext>
+      )}
 
       <AnimatePresence>
         {modal && <AppModal app={modal} onClose={() => setModal(null)} onSave={save} />}
       </AnimatePresence>
+    </div>
+  );
+}
+
+function Stat({ label, value, tone }: { label: string; value: number; tone?: string }) {
+  return (
+    <div className={p.stat}>
+      <div className={p.statValue} style={tone && value ? { color: tone } : undefined}>{value}</div>
+      <div className={p.statLabel}>{label}</div>
     </div>
   );
 }
