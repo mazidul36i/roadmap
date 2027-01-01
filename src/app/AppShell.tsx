@@ -12,6 +12,9 @@ import { PageSkeleton } from "./Splash";
 import { ErrorBoundary } from "./ErrorBoundary";
 import s from "./AppShell.module.css";
 
+/** Routes that use the whole width of the window instead of the centred column. */
+const WIDE_ROUTES = ["/career"];
+
 interface AppShellProps {
   children: ReactNode;
   /** Extra controls for the top bar (e.g. the tutor button). */
@@ -26,6 +29,8 @@ export function AppShell({ children, topbarActions }: AppShellProps) {
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
   const mainRef = useRef<HTMLElement>(null);
+  // Pages that work best at the full window width (like the pipeline board).
+  const wide = WIDE_ROUTES.includes(pathname.replace(/\/+$/, "") || "/");
   const firstRender = useRef(true);
 
   // Ctrl/Cmd+K opens the palette from anywhere.
@@ -60,7 +65,7 @@ export function AppShell({ children, topbarActions }: AppShellProps) {
 
       <div className={s.main}>
         <TopBar onOpenPalette={() => setPaletteOpen(true)} extraActions={topbarActions} />
-        <main id="main" ref={mainRef} tabIndex={-1} className={s.content}>
+        <main id="main" ref={mainRef} tabIndex={-1} className={cx(s.content, wide && s.contentWide)}>
           <ErrorBoundary inline resetKey={pathname}>
           <Suspense fallback={<PageSkeleton />}>
             <motion.div

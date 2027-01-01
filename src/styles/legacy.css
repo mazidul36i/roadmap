@@ -783,8 +783,10 @@ tbody td {
 }
 
 .kanban-col {
+  /* Columns share the full width and never get narrower than 220px;
+     below that the board scrolls sideways. */
+  flex: 1 0 220px;
   min-width: 220px;
-  flex-shrink: 0;
   background: var(--bg-secondary);
   border: 1px solid var(--border);
   border-radius: var(--radius);
