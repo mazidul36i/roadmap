@@ -273,7 +273,13 @@ export function ApplicationDetail() {
     if (existing) dispatch({ type: "UPDATE_APPLICATION", app: { ...existing, linkedNoteIds: ids } });
   };
 
-  const subtitle = isNew ? undefined : [form.role, form.createdAt && `added ${relativeDay(form.createdAt)}`].filter(Boolean).join(" · ");
+  const subtitle = isNew
+    ? undefined
+    : [
+        form.role,
+        form.createdAt && `added ${relativeDay(form.createdAt)}`,
+        existing?.statusChangedAt && `status changed ${relativeDay(existing.statusChangedAt)}`,
+      ].filter(Boolean).join(" · ");
 
   return (
     <DetailShell title={isNew ? "New application" : form.company || "Application"} subtitle={subtitle} backTo="/career" onSave={() => save()} canSave={!!form.company.trim()} dirty={dirty} saveLabel={isNew ? "Create" : "Save"} extraAction={isNew && <button className="btn btn-secondary" disabled={!form.company.trim()} onClick={() => save(true)} title="Create this one and start another at the same company"><Plus size={14} /> Add another</button>} onDelete={!isNew ? () => confirm({ title: "Delete application?", message: `${form.company}${form.role ? `, ${form.role}` : ""} will be removed from your pipeline.`, type: "danger", confirmText: "Delete", onConfirm: () => { dispatch({ type: "DELETE_APPLICATION", id: form.id }); navigate("/career"); } }) : undefined}>
