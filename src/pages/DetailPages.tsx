@@ -20,6 +20,7 @@ import { uid, useApp } from "@context/AppContext";
 import { useConfirm } from "@context/ConfirmationContext";
 import { useToast } from "@context/ToastContext";
 import { aiExplain, aiHints, aiStoryReview, aiStorySummary, aiTags } from "@lib/legacyAi";
+import { normalizeUrl, trackerUrlFromNotes } from "@lib/tracker";
 import type {
   Application,
   AppStatus,
@@ -87,6 +88,7 @@ const emptyApp = (status: AppStatus = "wishlist"): Omit<Application, "id" | "cre
   status,
   notes: "",
   referral: "",
+  trackerUrl: "",
   dates: [],
   linkedNoteIds: []
 });
@@ -436,15 +438,20 @@ export function ApplicationDetail() {
     set("dates", [...form.dates, { ...dateForm, id: uid() }]);
     setDateForm({ date: "", type: "Technical", notes: "" });
   };
+  const trackerTyped = (form.trackerUrl || "").trim();
+  const trackerLink = normalizeUrl(trackerTyped);
+  const notesLink = trackerTyped ? "" : trackerUrlFromNotes(form.notes);
   const save = () => {
     if (!form.company.trim()) return;
     const now = new Date().toISOString();
+    // Keep what was typed if it isn't a valid link, so nothing is lost.
+    const cleaned = { ...form, trackerUrl: trackerLink || trackerTyped };
     if (isNew) {
-      const app = { ...form, id: uid(), createdAt: now };
+      const app = { ...cleaned, id: uid(), createdAt: now };
       dispatch({ type: "ADD_APPLICATION", app });
       navigate(`/applications/${app.id}`);
     } else {
-      dispatch({ type: "UPDATE_APPLICATION", app: { ...form, createdAt: form.createdAt || now } });
+      dispatch({ type: "UPDATE_APPLICATION", app: { ...cleaned, createdAt: form.createdAt || now } });
       navigate("/applications");
     }
   };
@@ -460,6 +467,35 @@ export function ApplicationDetail() {
             <Field label="Status"><select className="form-select" value={form.status} onChange={e => set("status", e.target.value)}>{APP_STATUSES.map(s => <option key={s.key} value={s.key}>{s.label}</option>)}</select></Field>
             <Field label="Referral Info"><input className="form-input" value={form.referral} onChange={e => set("referral", e.target.value)} /></Field>
           </div>
+          <Field label="Tracker Link">
+            <div className="flex gap-8">
+              <input
+                className="form-input"
+                type="url"
+                inputMode="url"
+                value={form.trackerUrl || ""}
+                onChange={e => set("trackerUrl", e.target.value)}
+                placeholder="Paste the status page link (Workday, portal, mail thread…)"
+              />
+              {trackerLink && (
+                <a className="btn btn-primary" href={trackerLink} target="_blank" rel="noopener noreferrer" title={trackerLink}>
+                  <ExternalLink size={14} /> Open
+                </a>
+              )}
+            </div>
+            {trackerTyped && !trackerLink && (
+              <div className="text-muted" style={{ fontSize: "0.75rem", marginTop: 6 }}>This doesn't look like a web link yet.</div>
+            )}
+            {notesLink && (
+              <div className="flex items-center gap-8" style={{ fontSize: "0.75rem", marginTop: 6, flexWrap: "wrap" }}>
+                <span className="text-muted">Found a status page link in Notes.</span>
+                <a className="btn btn-ghost btn-sm" href={notesLink} target="_blank" rel="noopener noreferrer" title={notesLink}>
+                  <ExternalLink size={12} /> Open
+                </a>
+                <button className="btn btn-ghost btn-sm" onClick={() => set("trackerUrl", notesLink)}>Use as tracker link</button>
+              </div>
+            )}
+          </Field>
           <Field label="Notes"><textarea className="form-textarea detail-notes" value={form.notes} onChange={e => set("notes", e.target.value)} /></Field>
         </div>
         <div className="detail-side">
