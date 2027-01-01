@@ -97,7 +97,7 @@ describe("pipelineStats", () => {
       app({ status: "offer", createdAt: "2026-12-01T00:00:00" }),
       app({ status: "wishlist", createdAt: "2026-12-01T00:00:00" }),
     ], NOW);
-    expect(s).toEqual({ total: 4, active: 2, addedThisWeek: 1, interviewing: 1, offers: 1 });
+    expect(s).toEqual({ total: 4, active: 2, addedThisWeek: 1, interviewing: 1, offers: 1, responseRate: 67 });
   });
 });
 

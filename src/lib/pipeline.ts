@@ -181,16 +181,21 @@ export interface PipelineStats {
   addedThisWeek: number;
   interviewing: number;
   offers: number;
+  /** Share of sent applications (not wishlist or withdrawn) that got any answer, rejections included. Null when none were sent. */
+  responseRate: number | null;
 }
 
 export function pipelineStats(apps: Application[], now = Date.now()): PipelineStats {
   const weekAgo = now - 7 * DAY;
   const interviewStages: AppStatus[] = ["interview-scheduled", "technical-round", "system-design-round"];
+  const sent = apps.filter(a => a.status !== "wishlist" && a.status !== "withdrawn");
+  const answered = sent.filter(a => a.status !== "applied" && a.status !== "referred").length;
   return {
     total: apps.length,
     active: apps.filter(a => !CLOSED_STATUSES.includes(a.status) && a.status !== "wishlist").length,
     addedThisWeek: apps.filter(a => time(a.createdAt) >= weekAgo).length,
     interviewing: apps.filter(a => interviewStages.includes(a.status)).length,
     offers: apps.filter(a => a.status === "offer").length,
+    responseRate: sent.length ? Math.round((answered / sent.length) * 100) : null,
   };
 }

@@ -453,6 +453,7 @@ export default function Applications() {
           <Stat label="Added this week" value={stats.addedThisWeek} />
           <Stat label="Interviewing" value={stats.interviewing} tone="var(--warning)" />
           <Stat label="Offers" value={stats.offers} tone="var(--success)" />
+          {stats.responseRate !== null && <Stat label="Response rate" value={`${stats.responseRate}%`} />}
         </div>
         <button className="btn btn-primary" onClick={() => navigate("/career/new")}>
           <Plus size={14} /> Add application
@@ -585,7 +586,7 @@ export default function Applications() {
   );
 }
 
-function Stat({ label, value, tone }: { label: string; value: number; tone?: string }) {
+function Stat({ label, value, tone }: { label: string; value: number | string; tone?: string }) {
   return (
     <div className={p.stat}>
       <div className={p.statValue} style={tone && value ? { color: tone } : undefined}>{value}</div>
