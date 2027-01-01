@@ -383,7 +383,7 @@ export default function Roadmap() {
                   <MessageSquare size={18} style={{ color: "var(--accent)" }} />
                   <h2 className="modal-title">Mock Interview Prep: {mockPrep.weekTitle}</h2>
                 </div>
-                <button className="btn btn-ghost btn-icon" onClick={() => setMockPrep(null)}><X size={16} /></button>
+                <button className="btn btn-ghost btn-icon" onClick={() => setMockPrep(null)} aria-label="Close"><X size={16} /></button>
               </div>
 
               <div style={{ padding: "16px 0" }}>
@@ -398,6 +398,7 @@ export default function Roadmap() {
                         <div style={{ fontSize: "0.88rem", fontWeight: 500, lineHeight: 1.4 }}>{q}</div>
                         <button
                           className="btn btn-ghost btn-icon btn-sm"
+                          aria-label="Copy question"
                           onClick={() => {
                             navigator.clipboard.writeText(q);
                             setCopied(i);

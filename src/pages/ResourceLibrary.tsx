@@ -109,6 +109,8 @@ export default function ResourceLibrary() {
             </button>
             <button 
               className="btn btn-ghost btn-icon btn-danger-hover"
+              title="Delete"
+              aria-label="Delete resource"
               onClick={(e) => { e.stopPropagation(); confirm({
                 title: "Delete Resource",
                 message: `Delete "${r.title}"?`,

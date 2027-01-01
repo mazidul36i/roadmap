@@ -93,7 +93,7 @@ function AddProblemModal({
               {techniqueLabel}
             </span>
           </h2>
-          <button className="btn btn-ghost btn-icon" onClick={onClose}><X size={16} /></button>
+          <button className="btn btn-ghost btn-icon" onClick={onClose} aria-label="Close"><X size={16} /></button>
         </div>
         <div className="form-group">
           <label className="form-label">Problem URL</label>

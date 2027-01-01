@@ -582,7 +582,7 @@ const mockInterviews: MockInterview[] = [
   {
     id: uid(),
     type: "DSA",
-    date: new Date(Date.now() - 5 * 86400000).toISOString().slice(0, 10),
+    date: addDays(localDateKey(), -5),
     score: 6,
     wrongPoints: ["Couldn't optimize brute force to O(n log n)", "Forgot edge case: empty array"],
     improvements: "Practice more heap problems. Review sorting-based optimizations.",

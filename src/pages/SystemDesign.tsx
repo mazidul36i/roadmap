@@ -39,7 +39,7 @@ export default function SystemDesign() {
   return (
     <div>
       <div className="page-header" style={{ justifyContent: "flex-end", marginBottom: 20 }}>
-        <button className="btn btn-primary" onClick={() => navigate("/sysdesign/new")}>
+        <button className="btn btn-primary" onClick={() => navigate("/learn/system-design/topics/new")}>
           <Plus size={14} /> Add Topic
         </button>
       </div>
@@ -113,22 +113,24 @@ export default function SystemDesign() {
               key={t.id}
               className="card"
               style={{ display: "flex", flexDirection: "column", gap: 12, cursor: "pointer", borderLeft: `3px solid ${borderColors[t.status]}` }}
-              onClick={() => navigate(t.exerciseId ? exercisePath(t.exerciseId) : `/sysdesign/${t.id}`)}
+              onClick={() => navigate(t.exerciseId ? exercisePath(t.exerciseId) : `/learn/system-design/topics/${t.id}`)}
             >
               <div className="flex justify-between items-start">
                 <h3 style={{ fontSize: "0.9rem", fontWeight: 700, flex: 1, lineHeight: 1.4 }}>{t.title}</h3>
                 <div className="flex gap-4">
                   <button
                     className="btn btn-ghost btn-icon"
+                    aria-label="Open"
                     onClick={e => {
                       e.stopPropagation();
-                      navigate(t.exerciseId ? exercisePath(t.exerciseId) : `/sysdesign/${t.id}`);
+                      navigate(t.exerciseId ? exercisePath(t.exerciseId) : `/learn/system-design/topics/${t.id}`);
                     }}
                   >
                     <Edit3 size={13} />
                   </button>
                   <button
                     className="btn btn-ghost btn-icon"
+                    aria-label="Delete topic"
                     onClick={e => {
                       e.stopPropagation();
                       confirm({

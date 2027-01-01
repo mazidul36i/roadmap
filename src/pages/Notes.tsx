@@ -294,7 +294,7 @@ export default function Notes() {
 
             {aiSummary && (
               <div className="mt-16 p-12" style={{ background: "var(--bg-secondary)", border: "1px solid var(--accent-dim)", borderRadius: 8, position: "relative" }}>
-                <button className="btn btn-ghost btn-icon" style={{ position: "absolute", top: 8, right: 8 }} onClick={() => setAiSummary(null)}>
+                <button className="btn btn-ghost btn-icon" style={{ position: "absolute", top: 8, right: 8 }} onClick={() => setAiSummary(null)} aria-label="Dismiss summary">
                   <X size={14} />
                 </button>
                 <div className="flex items-center gap-8 mb-8">
