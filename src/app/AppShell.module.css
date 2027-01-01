@@ -291,6 +291,11 @@
   outline: none;
 }
 
+/* Full-width pages (the pipeline board) fill the window at every size. */
+.contentWide {
+  max-width: none;
+}
+
 @media (max-width: 767px) {
   .content {
     padding-top: var(--space-5);
