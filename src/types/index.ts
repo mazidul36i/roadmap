@@ -166,6 +166,8 @@ export interface Application {
   status: AppStatus;
   notes: string;
   referral: string;
+  /** Link to the company's application status page (portal, Workday, mail thread…). */
+  trackerUrl?: string;
   dates: InterviewDate[];
   createdAt: string;
   linkedNoteIds?: string[];

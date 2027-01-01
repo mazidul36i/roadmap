@@ -1,6 +1,6 @@
 import { useState, useMemo } from "react";
 import { motion, AnimatePresence, LayoutGroup } from "framer-motion";
-import { Plus, Search, X, GripVertical } from "lucide-react";
+import { Plus, Search, X, GripVertical, ExternalLink } from "lucide-react";
 import {
   DndContext,
   DragOverlay,
@@ -28,6 +28,7 @@ import { uid, useApp } from "@context/AppContext";
 import { useConfirm } from "@context/ConfirmationContext";
 import type { Application, AppStatus, InterviewDate } from "@app-types/index";
 import { useNavigate } from "react-router-dom";
+import { trackerUrlFor } from "@lib/tracker";
 
 const STATUSES: { key: AppStatus; label: string; color: string }[] = [
   { key: "wishlist", label: "Wishlist", color: "var(--text-muted)" },
@@ -41,7 +42,7 @@ const STATUSES: { key: AppStatus; label: string; color: string }[] = [
 ];
 
 const emptyApp = (): Omit<Application, "id" | "createdAt"> => ({
-  company: "", role: "", location: "", comp: "", status: "wishlist", notes: "", referral: "", dates: []
+  company: "", role: "", location: "", comp: "", status: "wishlist", notes: "", referral: "", trackerUrl: "", dates: []
 });
 
 function AppModal({ app, onClose, onSave }: {
@@ -169,6 +170,7 @@ function SortableCard({
     transition,
     isDragging
   } = useSortable({ id: app.id });
+  const trackerLink = trackerUrlFor(app);
 
   const style = {
     transform: CSS.Translate.toString(transform),
@@ -218,6 +220,22 @@ function SortableCard({
           >
             {STATUSES.map(s2 => <option key={s2.key} value={s2.key}>{s2.label}</option>)}
           </select>
+          {trackerLink && (
+            <a
+              className="btn btn-secondary btn-sm"
+              style={{ fontSize: "0.68rem", padding: "2px 8px", whiteSpace: "nowrap" }}
+              href={trackerLink}
+              target="_blank"
+              rel="noopener noreferrer"
+              title={trackerLink}
+              aria-label={`Open tracker for ${app.company}`}
+              onClick={e => e.stopPropagation()}
+              onPointerDown={e => e.stopPropagation()}
+              onKeyDown={e => e.stopPropagation()}
+            >
+              <ExternalLink size={11} /> Tracker
+            </a>
+          )}
         </div>
       </motion.div>
     </div>
