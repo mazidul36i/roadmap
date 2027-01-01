@@ -82,6 +82,7 @@ function ComingUpCard() {
   const upcoming = useMemo(
     () =>
       state.applications
+        .filter(app => app.status !== "rejected" && app.status !== "withdrawn")
         .flatMap(app => (app.dates ?? []).map(d => ({ app, ...d })))
         .filter(d => d.date && d.date.slice(0, 10) >= today)
         .sort((a, b) => a.date.localeCompare(b.date))

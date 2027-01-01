@@ -183,11 +183,33 @@
 }
 
 .empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
   padding: var(--space-8);
   text-align: center;
   color: var(--text-muted);
   border: 1px dashed var(--border);
   border-radius: var(--radius);
+}
+
+.empty strong {
+  color: var(--text-primary);
+  font-size: 0.95rem;
+}
+
+.handle {
+  background: none;
+  border: none;
+  color: var(--text-muted);
+  cursor: grab;
+  display: inline-flex;
+  touch-action: none;
+}
+
+.handle:focus-visible {
+  opacity: 1;
 }
 
 .emptyCol {

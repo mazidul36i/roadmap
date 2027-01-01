@@ -823,8 +823,6 @@ tbody td {
 
 .kanban-card:hover {
   border-color: var(--border-accent);
-  transform: translateY(-1px);
-  box-shadow: var(--shadow);
 }
 
 .kanban-card.dragging {
@@ -1820,8 +1818,7 @@ tbody td {
 }
 .kanban-card.is-overlay {
   cursor: grabbing;
-  box-shadow: 0 20px 40px rgba(0,0,0,0.3);
-  transform: rotate(2deg) scale(1.05);
+  box-shadow: var(--shadow);
   z-index: 1000;
   pointer-events: none;
 }
@@ -2538,6 +2535,45 @@ tbody td {
 
 .linked-note-row:last-child {
   border-bottom: none;
+}
+
+.linked-note-row.is-past {
+  opacity: 0.6;
+}
+
+.interview-day {
+  font-weight: 600;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.interview-note {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.detail-related {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  font-size: 0.8rem;
+  margin: -4px 0 14px;
+}
+
+.detail-related a {
+  color: var(--accent-light);
+}
+
+.tag-remove {
+  display: inline-flex;
+  background: none;
+  border: none;
+  padding: 0 0 0 6px;
+  color: inherit;
+  cursor: pointer;
 }
 
 .linked-note-title {

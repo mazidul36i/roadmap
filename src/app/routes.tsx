@@ -1,4 +1,4 @@
-import { lazy, type ComponentType } from "react";
+import { lazy, type ComponentType, type ElementType } from "react";
 import { Navigate, Route, Routes, useLocation, useParams } from "react-router-dom";
 import { LEGACY_REDIRECTS } from "./nav";
 import NotFound from "./NotFound";
@@ -34,6 +34,12 @@ const SystemDesignDetail = page(details, "SystemDesignDetail");
 const ApplicationDetail = page(details, "ApplicationDetail");
 const ResourceDetail = page(details, "ResourceDetail");
 
+/** Remounts a detail page when its :id changes, so /x/new → /x/<id> starts fresh. */
+function Keyed({ page: Page }: { page: ElementType }) {
+  const { id } = useParams();
+  return <Page key={id} />;
+}
+
 /** Redirects an old URL to its new home, carrying :params, ?query and #hash. */
 function Redirect({ to }: { to: string }) {
   const params = useParams();
@@ -48,7 +54,7 @@ export function AppRoutes() {
       <Route path="/" element={<TodayPage />} />
 
       <Route path="/learn" element={<LearnHub />} />
-      <Route path="/learn/system-design/topics/:id" element={<SystemDesignDetail />} />
+      <Route path="/learn/system-design/topics/:id" element={<Keyed page={SystemDesignDetail} />} />
       <Route path="/learn/system-design/exercises/:id" element={<ExerciseRunner />} />
       <Route path="/learn/:track" element={<TrackPage />} />
       <Route path="/learn/:track/:lesson" element={<LessonPage />} />
@@ -59,23 +65,23 @@ export function AppRoutes() {
 
       <Route path="/practice" element={<Navigate to="/practice/problems" replace />} />
       <Route path="/practice/problems" element={<ProblemsPage />} />
-      <Route path="/practice/problems/:id" element={<ProblemWorkspace />} />
+      <Route path="/practice/problems/:id" element={<Keyed page={ProblemWorkspace} />} />
       <Route path="/practice/mocks" element={<MocksPage />} />
       <Route path="/practice/mocks/ai" element={<MockRoom />} />
-      <Route path="/practice/mocks/:id" element={<MockDetail />} />
+      <Route path="/practice/mocks/:id" element={<Keyed page={MockDetail} />} />
       <Route path="/practice/stories" element={<StoriesPage />} />
-      <Route path="/practice/stories/:id" element={<StoryWorkspace />} />
+      <Route path="/practice/stories/:id" element={<Keyed page={StoryWorkspace} />} />
 
       <Route path="/plan" element={<Roadmap />} />
       <Route path="/journal" element={<DailyPlanner />} />
 
       <Route path="/career" element={<Applications />} />
-      <Route path="/career/:id" element={<ApplicationDetail />} />
+      <Route path="/career/:id" element={<Keyed page={ApplicationDetail} />} />
 
       <Route path="/notes" element={<Notes />} />
       <Route path="/notes/:id" element={<Notes />} />
       <Route path="/resources" element={<ResourceLibrary />} />
-      <Route path="/resources/:id" element={<ResourceDetail />} />
+      <Route path="/resources/:id" element={<Keyed page={ResourceDetail} />} />
 
       <Route path="/profile" element={<ProfilePage />} />
       <Route path="/settings" element={<Settings />} />

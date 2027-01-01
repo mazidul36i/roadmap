@@ -1,32 +1,25 @@
 import { useState, useMemo, useEffect, useRef } from "react";
-import { motion, AnimatePresence, LayoutGroup } from "framer-motion";
-import { Plus, Search, X, GripVertical, ExternalLink, MapPin, Clock, UserRound, CalendarDays, LayoutGrid, List, Building2, ArrowUpDown } from "lucide-react";
+import { Plus, Search, X, GripVertical, ExternalLink, MapPin, Clock, UserRound, CalendarDays, LayoutGrid, List, Building2, ArrowUpDown, Briefcase } from "lucide-react";
 import {
   DndContext,
   DragOverlay,
   closestCorners,
   KeyboardSensor,
   PointerSensor,
+  useDroppable,
   useSensor,
   useSensors,
-  DragStartEvent,
-  DragOverEvent,
-  DragEndEvent,
-  defaultDropAnimationSideEffects,
+  type DragStartEvent,
+  type DragOverEvent,
+  type DragEndEvent,
   MeasuringStrategy,
 } from "@dnd-kit/core";
-import {
-  arrayMove,
-  SortableContext,
-  sortableKeyboardCoordinates,
-  verticalListSortingStrategy,
-  useSortable,
-} from "@dnd-kit/sortable";
-import { useDroppable } from "@dnd-kit/core";
+import { SortableContext, sortableKeyboardCoordinates, verticalListSortingStrategy, useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { uid, useApp } from "@context/AppContext";
-import type { Application, AppStatus, InterviewDate } from "@app-types/index";
 import { useNavigate } from "react-router-dom";
+import { useApp } from "@context/AppContext";
+import type { Application, AppStatus } from "@app-types/index";
+import { APP_STATUSES } from "@content/taxonomy";
 import { trackerUrlFor } from "@lib/tracker";
 import { useLocalStorage } from "@lib/hooks/useLocalStorage";
 import {
@@ -36,125 +29,19 @@ import {
 import { cx } from "@ui/index";
 import p from "./Pipeline.module.css";
 
-const STATUSES: { key: AppStatus; label: string; color: string }[] = [
-  { key: "wishlist", label: "Wishlist", color: "var(--text-muted)" },
-  { key: "applied", label: "Applied", color: "var(--info)" },
-  { key: "referred", label: "Referred", color: "var(--accent-light)" },
-  { key: "interview-scheduled", label: "Interview", color: "var(--warning)" },
-  { key: "technical-round", label: "Technical Round", color: "var(--warning)" },
-  { key: "system-design-round", label: "SD Round", color: "var(--warning)" },
-  { key: "offer", label: "Offer 🎉", color: "var(--success)" },
-  { key: "rejected", label: "Rejected", color: "var(--danger)" },
-  { key: "withdrawn", label: "Withdrawn", color: "var(--text-muted)" },
-];
+const STATUS_COLOR: Record<AppStatus, string> = {
+  wishlist: "var(--text-muted)",
+  applied: "var(--info)",
+  referred: "var(--accent-light)",
+  "interview-scheduled": "var(--warning)",
+  "technical-round": "var(--warning)",
+  "system-design-round": "var(--warning)",
+  offer: "var(--success)",
+  rejected: "var(--danger)",
+  withdrawn: "var(--text-muted)",
+};
 
-const emptyApp = (): Omit<Application, "id" | "createdAt"> => ({
-  company: "", role: "", location: "", comp: "", status: "wishlist", notes: "", referral: "", trackerUrl: "", dates: []
-});
-
-function AppModal({ app, onClose, onSave }: {
-  app: Partial<Application> & { id?: string };
-  onClose: () => void;
-  onSave: (a: any) => void
-}) {
-  const [form, setForm] = useState<any>({ ...emptyApp(), ...app });
-  const [dateForm, setDateForm] = useState({ date: "", type: "Technical", notes: "" });
-  const set = (k: string, v: any) => setForm((f: any) => ({ ...f, [k]: v }));
-
-  const addDate = () => {
-    if (!dateForm.date) return;
-    set("dates", [...(form.dates || []), { ...dateForm, id: uid() }]);
-    setDateForm({ date: "", type: "Technical", notes: "" });
-  };
-
-  return (
-    <motion.div
-      initial={{ opacity: 0 }}
-      animate={{ opacity: 1 }}
-      exit={{ opacity: 0 }}
-      className="modal-overlay"
-      onClick={onClose}
-    >
-      <motion.div
-        initial={{ scale: 0.9, opacity: 0, y: 20 }}
-        animate={{ scale: 1, opacity: 1, y: 0 }}
-        exit={{ scale: 0.9, opacity: 0, y: 20 }}
-        className="modal modal-lg"
-        onClick={e => e.stopPropagation()}
-      >
-        <div className="modal-header">
-          <h2 className="modal-title">{form.id ? "Edit Application" : "Add Application"}</h2>
-          <button className="btn btn-ghost btn-icon" onClick={onClose}><X size={16} /></button>
-        </div>
-        <div className="grid-2" style={{ gap: 12 }}>
-          <div className="form-group"><label className="form-label">Company</label>
-            <input className="form-input" value={form.company} onChange={e => set("company", e.target.value)}
-                   placeholder="Stripe, Google…" />
-          </div>
-          <div className="form-group"><label className="form-label">Role</label>
-            <input className="form-input" value={form.role} onChange={e => set("role", e.target.value)}
-                   placeholder="Senior Backend Engineer…" />
-          </div>
-          <div className="form-group"><label className="form-label">Location</label>
-            <input className="form-input" value={form.location} onChange={e => set("location", e.target.value)}
-                   placeholder="Bangalore / Remote…" />
-          </div>
-          <div className="form-group"><label className="form-label">Comp Target</label>
-            <input className="form-input" value={form.comp} onChange={e => set("comp", e.target.value)}
-                   placeholder="₹40–50 LPA" />
-          </div>
-          <div className="form-group"><label className="form-label">Status</label>
-            <select className="form-select" value={form.status} onChange={e => set("status", e.target.value)}>
-              {STATUSES.map(s => <option key={s.key} value={s.key}>{s.label}</option>)}
-            </select>
-          </div>
-          <div className="form-group"><label className="form-label">Referral Info</label>
-            <input className="form-input" value={form.referral} onChange={e => set("referral", e.target.value)}
-                   placeholder="Name, relationship…" />
-          </div>
-        </div>
-        <div className="form-group"><label className="form-label">Notes</label>
-          <textarea className="form-textarea" value={form.notes} onChange={e => set("notes", e.target.value)}
-                    placeholder="Key info, culture notes, team…" />
-        </div>
-        {/* Interview dates */}
-        <div className="divider" />
-        <div className="section-title" style={{ fontSize: "0.85rem" }}>Interview Dates</div>
-        {(form.dates || []).map((d: InterviewDate) => (
-          <div key={d.id} className="flex items-center gap-8 mb-8"
-               style={{ fontSize: "0.82rem", color: "var(--text-secondary)" }}>
-            <span className="badge badge-warning">{d.type}</span>
-            <span>{d.date}</span>
-            {d.notes && <span style={{ color: "var(--text-muted)" }}>— {d.notes}</span>}
-            <button className="btn btn-ghost btn-icon" style={{ marginLeft: "auto" }}
-                    onClick={() => set("dates", form.dates.filter((x: InterviewDate) => x.id !== d.id))}>
-              <X size={12} />
-            </button>
-          </div>
-        ))}
-        <div className="flex gap-8">
-          <input type="date" className="form-input" style={{ flex: 1 }} value={dateForm.date}
-                 onChange={e => setDateForm(f => ({ ...f, date: e.target.value }))} />
-          <select className="form-select" style={{ flex: 1 }} value={dateForm.type}
-                  onChange={e => setDateForm(f => ({ ...f, type: e.target.value }))}>
-            {["Technical", "System Design", "Behavioral", "HR", "Final"].map(t => <option key={t}>{t}</option>)}
-          </select>
-          <button className="btn btn-secondary" onClick={addDate}><Plus size={14} /></button>
-        </div>
-        <div className="flex gap-8 mt-16" style={{ justifyContent: "flex-end" }}>
-          <button className="btn btn-ghost" onClick={onClose}>Cancel</button>
-          <button className="btn btn-primary" onClick={() => {
-            if (form.company.trim()) {
-              onSave(form);
-              onClose();
-            }
-          }}>Save
-          </button>
-        </div>
-      </motion.div>
-    </motion.div>
-  );
-}
+const STATUSES = APP_STATUSES.map(s => ({ ...s, color: STATUS_COLOR[s.key] }));
 
 /** A stable hue per company so the same company always gets the same badge colour. */
 function hueFor(name: string): number {
@@ -247,31 +134,25 @@ function SortableCard({
   onStatusChange: (s: AppStatus) => void;
   isOverlay?: boolean;
 }) {
-  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: app.id });
-
-  const style = {
-    transform: CSS.Translate.toString(transform),
-    transition,
-    opacity: isDragging ? 0.4 : 1,
-    touchAction: 'none'
-  };
+  const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({ id: app.id });
+  const style = { transform: CSS.Translate.toString(transform), transition, opacity: isDragging ? 0.4 : 1 };
   const added = relativeDay(app.createdAt);
 
   return (
-    <div ref={setNodeRef} style={style} {...attributes}>
-      <motion.div
-        className={`kanban-card ${p.card} ${isOverlay ? 'is-overlay' : ''}`}
+    <div ref={setNodeRef} style={style}>
+      <div
+        className={cx("kanban-card", p.card, isOverlay && "is-overlay")}
         onClick={onClick}
         role="button"
         tabIndex={0}
         onKeyDown={e => {
-          if (e.key === 'Enter' || e.key === ' ') {
+          if (e.target !== e.currentTarget) return;
+          if (e.key === "Enter" || e.key === " ") {
             e.preventDefault();
             onClick();
           }
         }}
-        aria-label={`View details for ${app.company}`}
-        whileHover={!isOverlay ? { y: -2, boxShadow: "0 8px 16px rgba(0,0,0,0.1)" } : {}}
+        aria-label={`${app.company}${app.role ? `, ${app.role}` : ""}`}
       >
         <div className={p.cardTop}>
           <CompanyAvatar name={app.company} />
@@ -279,9 +160,17 @@ function SortableCard({
             <div className={p.company} title={app.company}>{app.company || "Untitled"}</div>
             <div className={p.role} title={app.role}>{app.role}</div>
           </div>
-          <div {...listeners} className="drag-handle" style={{ cursor: 'grab', color: 'var(--text-muted)' }}>
+          <button
+            ref={setActivatorNodeRef}
+            type="button"
+            className={cx("drag-handle", p.handle)}
+            aria-label={`Move ${app.company}. Press space, then arrow keys to change column.`}
+            onClick={e => e.stopPropagation()}
+            {...attributes}
+            {...listeners}
+          >
             <GripVertical size={14} />
-          </div>
+          </button>
         </div>
         {(app.location || added) && (
           <div className={p.meta}>
@@ -300,7 +189,7 @@ function SortableCard({
           <StatusSelect app={app} onChange={onStatusChange} />
           <TrackerButton app={app} />
         </div>
-      </motion.div>
+      </div>
     </div>
   );
 }
@@ -462,8 +351,9 @@ const ADDED: { key: AddedWithin; label: string }[] = [
 export default function Applications() {
   const { state, dispatch } = useApp();
   const navigate = useNavigate();
-  const [modal, setModal] = useState<(Partial<Application> & { id?: string }) | null>(null);
-  const [activeId, setActiveId] = useState<string | null>(null);
+  // While a card is dragged its new column is kept here and saved once, on drop,
+  // so hovering over columns doesn't write (or award XP for) every column passed.
+  const [drag, setDrag] = useState<{ id: string; status: AppStatus } | null>(null);
   const [query, setQuery] = useState("");
   const [statuses, setStatuses] = useState<AppStatus[]>([]);
   const [view, setView] = useLocalStorage<View>("forge:career:view", "board");
@@ -491,12 +381,6 @@ export default function Applications() {
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates })
   );
 
-  const save = (a: any) => {
-    const now = new Date().toISOString();
-    if (a.id) dispatch({ type: "UPDATE_APPLICATION", app: { ...a, createdAt: a.createdAt || now } });
-    else dispatch({ type: "ADD_APPLICATION", app: { ...a, id: uid(), createdAt: now } });
-  };
-
   const stats = useMemo(() => pipelineStats(state.applications), [state.applications]);
   const counts = useMemo(() => {
     const c: Partial<Record<AppStatus, number>> = {};
@@ -521,25 +405,26 @@ export default function Applications() {
   const open = (a: Application) => navigate(`/career/${a.id}`);
   const setStatus = (id: string, status: AppStatus) => dispatch({ type: "UPDATE_APPLICATION_STATUS", id, status });
 
-  const handleDragStart = (event: DragStartEvent) => setActiveId(event.active.id as string);
+  const statusOf = (a: Application) => (drag?.id === a.id ? drag.status : a.status);
+  const columnFor = (overId: string | number) =>
+    STATUSES.find(s => s.key === overId)?.key ?? (() => { const o = visible.find(a => a.id === overId); return o && statusOf(o); })();
 
-  const handleDragOver = (event: DragOverEvent) => {
-    const { active, over } = event;
-    if (!over) return;
-    const activeApp = state.applications.find(a => a.id === active.id);
-    if (!activeApp) return;
-    const overStatus = STATUSES.find(s => s.key === over.id);
-    if (overStatus) {
-      if (activeApp.status !== overStatus.key) setStatus(activeApp.id, overStatus.key);
-    } else {
-      const overApp = state.applications.find(a => a.id === over.id);
-      if (overApp && activeApp.status !== overApp.status) setStatus(activeApp.id, overApp.status);
-    }
+  const handleDragStart = ({ active }: DragStartEvent) => {
+    const a = state.applications.find(x => x.id === active.id);
+    if (a) setDrag({ id: a.id, status: a.status });
+  };
+  const handleDragOver = ({ active, over }: DragOverEvent) => {
+    const col = over && columnFor(over.id);
+    if (col) setDrag({ id: String(active.id), status: col });
+  };
+  const handleDragEnd = ({ active, over }: DragEndEvent) => {
+    const col = (over && columnFor(over.id)) || drag?.status;
+    const a = state.applications.find(x => x.id === active.id);
+    if (a && col && col !== a.status) setStatus(a.id, col);
+    setDrag(null);
   };
 
-  const handleDragEnd = (_event: DragEndEvent) => setActiveId(null);
-
-  const activeApp = activeId ? state.applications.find(a => a.id === activeId) : null;
+  const activeApp = drag ? state.applications.find(a => a.id === drag.id) : null;
 
   return (
     <div className={p.page}>
@@ -553,7 +438,7 @@ export default function Applications() {
           <Stat label="Offers" value={stats.offers} tone="var(--success)" />
         </div>
         <button className="btn btn-primary" onClick={() => navigate("/career/new")}>
-          <Plus size={14} /> Add Application
+          <Plus size={14} /> Add application
         </button>
       </div>
 
@@ -623,14 +508,24 @@ export default function Applications() {
         )}
       </div>
 
-      {visible.length === 0 && state.applications.length > 0 && (
-        <div className={p.empty}>No applications match these filters.</div>
+      {state.applications.length === 0 ? (
+        <div className={p.empty}>
+          <Briefcase size={22} />
+          <strong>No applications yet</strong>
+          <span>Add the roles you're applying to and move them along as you hear back.</span>
+          <button className="btn btn-primary btn-sm" onClick={() => navigate("/career/new")}><Plus size={14} /> Add application</button>
+        </div>
+      ) : visible.length === 0 && (
+        <div className={p.empty}>
+          <span>No applications match these filters.</span>
+          <button className="btn btn-ghost btn-sm" onClick={clearAll}>Clear filters</button>
+        </div>
       )}
 
       {view === "list" && visible.length > 0 && <ListView apps={visible} onOpen={open} onStatusChange={setStatus} />}
       {view === "companies" && visible.length > 0 && <CompaniesView apps={visible} sort={sort} onOpen={open} />}
 
-      {view === "board" && (
+      {view === "board" && state.applications.length > 0 && (
         <DndContext
           sensors={sensors}
           collisionDetection={closestCorners}
@@ -638,13 +533,14 @@ export default function Applications() {
           onDragStart={handleDragStart}
           onDragOver={handleDragOver}
           onDragEnd={handleDragEnd}
+          onDragCancel={() => setDrag(null)}
         >
           <div className="kanban-board">
             {boardColumns.map(s => (
               <DroppableColumn
                 key={s.key}
                 status={s}
-                apps={visible.filter(a => a.status === s.key)}
+                apps={visible.filter(a => statusOf(a) === s.key)}
                 onAdd={() => navigate(`/career/new?status=${s.key}`)}
                 onCardClick={open}
                 onStatusChange={setStatus}
@@ -652,9 +548,7 @@ export default function Applications() {
             ))}
           </div>
 
-          <DragOverlay dropAnimation={{
-            sideEffects: defaultDropAnimationSideEffects({ styles: { active: { opacity: '0.4' } } }),
-          }}>
+          <DragOverlay dropAnimation={null}>
             {activeApp ? (
               <SortableCard app={activeApp} onClick={() => {}} onStatusChange={() => {}} isOverlay />
             ) : null}
@@ -662,9 +556,6 @@ export default function Applications() {
         </DndContext>
       )}
 
-      <AnimatePresence>
-        {modal && <AppModal app={modal} onClose={() => setModal(null)} onSave={save} />}
-      </AnimatePresence>
     </div>
   );
 }
