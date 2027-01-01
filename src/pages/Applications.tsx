@@ -354,8 +354,9 @@ export default function Applications() {
   // While a card is dragged its new column is kept here and saved once, on drop,
   // so hovering over columns doesn't write (or award XP for) every column passed.
   const [drag, setDrag] = useState<{ id: string; status: AppStatus } | null>(null);
-  const [query, setQuery] = useState("");
-  const [statuses, setStatuses] = useState<AppStatus[]>([]);
+  // Search and status chips last for this tab, so they survive opening a card and coming back.
+  const [query, setQuery] = useLocalStorage("forge:career:query", "", sessionStorage);
+  const [statuses, setStatuses] = useLocalStorage<AppStatus[]>("forge:career:statuses", [], sessionStorage);
   const [view, setView] = useLocalStorage<View>("forge:career:view", "board");
   const [sort, setSort] = useLocalStorage<SortKey>("forge:career:sort", "newest");
   const [addedWithin, setAddedWithin] = useLocalStorage<AddedWithin>("forge:career:added", "any");
