@@ -4,7 +4,7 @@
  */
 import type { Application, AppStatus } from "@app-types/index";
 
-export type SortKey = "newest" | "oldest" | "company" | "next-interview" | "stage";
+export type SortKey = "newest" | "oldest" | "updated" | "company" | "next-interview" | "stage";
 export type AddedWithin = "any" | "7d" | "30d" | "90d";
 
 /** Statuses that mean the application is finished. */
@@ -53,10 +53,13 @@ function time(iso: string | undefined): number {
 /** Days without a status change before an applied or referred entry counts as quiet. */
 export const QUIET_DAYS = 21;
 
+/** When the status last changed; older entries fall back to when they were added. */
+const changed = (app: Pick<Application, "createdAt" | "statusChangedAt">) => time(app.statusChangedAt) || time(app.createdAt);
+
 /** Applied or referred, and nothing has changed for QUIET_DAYS: worth a follow-up or closing. */
 export function isQuiet(app: Pick<Application, "status" | "createdAt" | "statusChangedAt">, now = Date.now()): boolean {
   if (app.status !== "applied" && app.status !== "referred") return false;
-  const since = time(app.statusChangedAt) || time(app.createdAt);
+  const since = changed(app);
   return since > 0 && now - since >= QUIET_DAYS * DAY;
 }
 
@@ -103,6 +106,8 @@ export function sortApps(apps: Application[], key: SortKey, now = Date.now()): A
       return list.sort(byNewest);
     case "oldest":
       return list.sort((a, b) => time(a.createdAt) - time(b.createdAt));
+    case "updated":
+      return list.sort((a, b) => changed(b) - changed(a) || byNewest(a, b));
     case "company":
       return list.sort((a, b) => a.company.localeCompare(b.company, undefined, { sensitivity: "base" }) || byNewest(a, b));
     case "stage":

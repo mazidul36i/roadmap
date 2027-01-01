@@ -342,6 +342,7 @@ type View = "board" | "list" | "companies";
 const SORTS: { key: SortKey; label: string }[] = [
   { key: "newest", label: "Newest first" },
   { key: "oldest", label: "Oldest first" },
+  { key: "updated", label: "Recently updated" },
   { key: "company", label: "Company A-Z" },
   { key: "stage", label: "Furthest stage" },
   { key: "next-interview", label: "Next interview" },

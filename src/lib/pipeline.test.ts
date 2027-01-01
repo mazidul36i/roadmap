@@ -51,6 +51,8 @@ describe("sortApps", () => {
     app({ id: "3", company: "gamma", createdAt: "2027-01-03T00:00:00", status: "wishlist" }),
   ];
   it("sorts newest first", () => expect(sortApps(list, "newest", NOW).map(a => a.id)).toEqual(["2", "3", "1"]));
+  it("sorts by latest status change", () =>
+    expect(sortApps([...list, app({ id: "4", createdAt: "2027-01-01T00:00:00", statusChangedAt: "2027-01-06T00:00:00" })], "updated", NOW).map(a => a.id)).toEqual(["4", "2", "3", "1"]));
   it("sorts by company, ignoring case", () => expect(sortApps(list, "company", NOW).map(a => a.id)).toEqual(["2", "1", "3"]));
   it("puts upcoming interviews first", () => expect(sortApps(list, "next-interview", NOW)[0].id).toBe("2"));
   it("sorts furthest stage first", () => expect(sortApps(list, "stage", NOW).map(a => a.id)).toEqual(["2", "1", "3"]));
