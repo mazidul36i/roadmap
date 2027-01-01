@@ -1,4 +1,4 @@
-import type { DSAProblem } from "@app-types/index";
+import type { Application, DSAProblem } from "@app-types/index";
 import { localDateKey } from "@lib/dates";
 import type { Slice } from "./types";
 
@@ -60,11 +60,14 @@ export const practiceSlice: Slice = (state, action) => {
     case "ADD_APPLICATION":
       return { ...state, applications: [action.app, ...state.applications] };
     case "UPDATE_APPLICATION":
-      return { ...state, applications: state.applications.map(a => (a.id === action.app.id ? action.app : a)) };
+      return {
+        ...state,
+        applications: state.applications.map(a => (a.id === action.app.id ? withStatus(a, action.app) : a)),
+      };
     case "UPDATE_APPLICATION_STATUS":
       return {
         ...state,
-        applications: state.applications.map(a => (a.id === action.id ? { ...a, status: action.status } : a)),
+        applications: state.applications.map(a => (a.id === action.id ? withStatus(a, { ...a, status: action.status }) : a)),
       };
     case "DELETE_APPLICATION":
       return { ...state, applications: state.applications.filter(a => a.id !== action.id) };
@@ -72,3 +75,8 @@ export const practiceSlice: Slice = (state, action) => {
       return undefined;
   }
 };
+
+/** Stamps statusChangedAt when an edit moves the application to another status. */
+function withStatus(prev: Application, next: Application): Application {
+  return prev.status === next.status ? next : { ...next, statusChangedAt: new Date().toISOString() };
+}

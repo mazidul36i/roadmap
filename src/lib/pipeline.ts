@@ -48,6 +48,16 @@ function time(iso: string | undefined): number {
   return Number.isNaN(t) ? 0 : t;
 }
 
+/** Days without a status change before an applied or referred entry counts as quiet. */
+export const QUIET_DAYS = 21;
+
+/** Applied or referred, and nothing has changed for QUIET_DAYS: worth a follow-up or closing. */
+export function isQuiet(app: Pick<Application, "status" | "createdAt" | "statusChangedAt">, now = Date.now()): boolean {
+  if (app.status !== "applied" && app.status !== "referred") return false;
+  const since = time(app.statusChangedAt) || time(app.createdAt);
+  return since > 0 && now - since >= QUIET_DAYS * DAY;
+}
+
 /** Earliest interview date that is today or later, as a timestamp, or null. */
 export function nextInterview(app: Pick<Application, "dates">, now = Date.now()): number | null {
   const startOfToday = new Date(now);

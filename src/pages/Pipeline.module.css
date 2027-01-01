@@ -322,6 +322,10 @@
   color: var(--accent-light);
 }
 
+.chipQuiet {
+  color: var(--warning);
+}
+
 .cardActions {
   display: flex;
   gap: 6px;

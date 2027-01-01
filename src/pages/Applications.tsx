@@ -1,5 +1,5 @@
 import { useState, useMemo, useEffect, useRef } from "react";
-import { Plus, Search, X, GripVertical, ExternalLink, MapPin, Clock, UserRound, CalendarDays, LayoutGrid, List, Building2, ArrowUpDown, Briefcase } from "lucide-react";
+import { Plus, Search, X, GripVertical, ExternalLink, MapPin, Clock, UserRound, CalendarDays, Hourglass, LayoutGrid, List, Building2, ArrowUpDown, Briefcase } from "lucide-react";
 import {
   DndContext,
   DragOverlay,
@@ -23,7 +23,7 @@ import { APP_STATUSES } from "@content/taxonomy";
 import { trackerUrlFor } from "@lib/tracker";
 import { useLocalStorage } from "@lib/hooks/useLocalStorage";
 import {
-  CLOSED_STATUSES, filterApps, groupByCompany, nextInterview, pipelineStats, relativeDay, shortDate, sortApps,
+  CLOSED_STATUSES, QUIET_DAYS, filterApps, groupByCompany, isQuiet, nextInterview, pipelineStats, relativeDay, shortDate, sortApps,
   type AddedWithin, type SortKey,
 } from "@lib/pipeline";
 import { cx } from "@ui/index";
@@ -137,6 +137,7 @@ function SortableCard({
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({ id: app.id });
   const style = { transform: CSS.Translate.toString(transform), transition, opacity: isDragging ? 0.4 : 1 };
   const added = relativeDay(app.createdAt);
+  const quiet = isQuiet(app);
 
   return (
     <div ref={setNodeRef} style={style}>
@@ -178,9 +179,10 @@ function SortableCard({
             {added && <span title={`Added ${new Date(app.createdAt).toLocaleString()}`}><Clock size={11} /> {added}</span>}
           </div>
         )}
-        {(app.comp || app.referral || nextInterview(app) !== null) && (
+        {(app.comp || app.referral || quiet || nextInterview(app) !== null) && (
           <div className={p.chips}>
             <InterviewChip app={app} />
+            {quiet && <span className={cx(p.chip, p.chipQuiet)} title={`No status change in ${QUIET_DAYS}+ days. Worth a follow-up, or close it.`}><Hourglass size={11} /> No update in 3+ weeks</span>}
             {app.comp && <span className={cx(p.chip, p.chipComp)} title="Comp">{app.comp}</span>}
             {app.referral && <span className={cx(p.chip, p.chipRef)} title={`Referral: ${app.referral}`}><UserRound size={11} /> {app.referral}</span>}
           </div>

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Application } from "@app-types/index";
-import { companyKey, filterApps, groupByCompany, matchesQuery, nextInterview, pipelineStats, relativeDay, sortApps } from "./pipeline";
+import { companyKey, filterApps, groupByCompany, isQuiet, matchesQuery, nextInterview, pipelineStats, relativeDay, sortApps } from "./pipeline";
 
 const NOW = Date.parse("2027-01-10T12:00:00");
 const app = (p: Partial<Application>): Application => ({
@@ -96,5 +96,21 @@ describe("pipelineStats", () => {
       app({ status: "wishlist", createdAt: "2026-12-01T00:00:00" }),
     ], NOW);
     expect(s).toEqual({ total: 4, active: 2, addedThisWeek: 1, interviewing: 1, offers: 1 });
+  });
+});
+
+describe("isQuiet", () => {
+  const later = Date.parse("2027-02-01T12:00:00");
+  it("flags applied or referred entries with no change for three weeks", () => {
+    expect(isQuiet(app({ status: "applied" }), later)).toBe(true);
+    expect(isQuiet(app({ status: "referred" }), later)).toBe(true);
+    expect(isQuiet(app({ status: "applied" }), NOW)).toBe(false);
+  });
+  it("uses the last status change when there is one", () => {
+    expect(isQuiet(app({ status: "applied", statusChangedAt: "2027-01-25T10:00:00" }), later)).toBe(false);
+  });
+  it("ignores other stages", () => {
+    expect(isQuiet(app({ status: "technical-round" }), later)).toBe(false);
+    expect(isQuiet(app({ status: "rejected" }), later)).toBe(false);
   });
 });
