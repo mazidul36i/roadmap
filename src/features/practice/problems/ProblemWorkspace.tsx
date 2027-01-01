@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { useDebouncedSave } from "@lib/useDebouncedSave";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { ArrowLeft, Check, ExternalLink, FileText, GraduationCap, Lightbulb, MessageSquareCode, MoreHorizontal, Plus, Sparkles, Trash2, Wand2 } from "lucide-react";
 import type { DSADifficulty, DSAProblem } from "@app-types/index";
@@ -56,18 +57,18 @@ function Workspace({ initial, isNew }: { initial: DSAProblem; isNew: boolean }) 
   const live = state.dsaProblems.find(p => p.id === form.id);
 
   // Existing problems autosave (only real edits); new ones are created explicitly.
-  useEffect(() => {
-    if (isNew || !live) return;
-    // The brief is written elsewhere (here, review, batches); never overwrite it with the form's copy.
-    const merged = { ...form, solved: live.solved, solvedAt: live.solvedAt, brief: live.brief };
-    if (JSON.stringify(merged) === JSON.stringify(live)) return;
-    const t = setTimeout(() => {
-      dispatch({ type: "UPDATE_DSA", problem: merged });
-      setSavedAt(new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }));
-    }, 600);
-    return () => clearTimeout(t);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [form]);
+  useDebouncedSave(
+    isNew || !live
+      ? null
+      : () => {
+          // The brief is written elsewhere (here, review, batches); never overwrite it with the form's copy.
+          const merged = { ...form, solved: live.solved, solvedAt: live.solvedAt, brief: live.brief };
+          if (JSON.stringify(merged) === JSON.stringify(live)) return;
+          dispatch({ type: "UPDATE_DSA", problem: merged });
+          setSavedAt(new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }));
+        },
+    [form],
+  );
 
   const skills = problemSkills(form);
   const skill = form.patternNodeId && LESSON_BY_ID[form.patternNodeId] ? form.patternNodeId : skills[0];

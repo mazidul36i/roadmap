@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { useDebouncedSave } from "@lib/useDebouncedSave";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { ArrowLeft, Check, GraduationCap, Layers, MessagesSquare, Plus, Sparkles, Trash2, X } from "lucide-react";
 import type { MockInterview, MockType } from "@app-types/index";
@@ -57,12 +58,10 @@ function Detail({ initial, isNew }: { initial: MockInterview; isNew: boolean }) 
   const set = <K extends keyof MockInterview>(key: K, value: MockInterview[K]) => setForm(f => ({ ...f, [key]: value }));
 
   // Saved mocks autosave real edits.
-  useEffect(() => {
-    if (isNew || !live || JSON.stringify(form) === JSON.stringify(live)) return;
-    const t = window.setTimeout(() => dispatch({ type: "UPDATE_MOCK", mock: form }), 600);
-    return () => window.clearTimeout(t);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [form]);
+  useDebouncedSave(
+    isNew || !live ? null : () => JSON.stringify(form) !== JSON.stringify(live) && dispatch({ type: "UPDATE_MOCK", mock: form }),
+    [form],
+  );
 
   useEffect(() => {
     if (!showTranscript || transcript !== undefined || !user) return;
