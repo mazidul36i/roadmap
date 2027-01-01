@@ -18,6 +18,7 @@ import { useAuth } from "@context/AuthContext";
 import { useTheme } from "@context/ThemeContext";
 import { useToast } from "@context/ToastContext";
 import { useConfirm } from "@context/ConfirmationContext";
+import { useSignOut } from "@app/useSignOut";
 import { Button, Card, CardHeader, Chip, Field, Input, PageHeader, ProgressBar, Segmented, Select, Switch } from "@ui/index";
 import { TRACKS } from "@content/taxonomy";
 import { DOC_WARN_BYTES, migrate } from "@lib/migrate";
@@ -40,7 +41,7 @@ const DOC_LIMIT = 1024 * 1024;
 
 export default function SettingsPage() {
   const { state, dispatch, docBytes } = useApp();
-  const { user, logout } = useAuth();
+  const { user } = useAuth();
   const { preference, setPreference } = useTheme();
   const { toast } = useToast();
   const { confirm } = useConfirm();
@@ -97,14 +98,7 @@ export default function SettingsPage() {
     toast("Backup imported", "success");
   };
 
-  const signOut = async () => {
-    const ok = await confirm({
-      title: "Sign out?",
-      message: "Your progress is saved to the cloud. You can sign back in any time.",
-      confirmText: "Sign out",
-    });
-    if (ok) await logout();
-  };
+  const signOut = useSignOut();
 
   return (
     <>

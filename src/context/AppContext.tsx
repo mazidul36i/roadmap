@@ -27,6 +27,8 @@ interface AppContextValue {
   docBytes: number;
   isTimerVisible: boolean;
   setIsTimerVisible: (val: boolean) => void;
+  /** Writes any edit still inside the debounce window (gives up after a few seconds offline). */
+  flushSave: () => Promise<void>;
 }
 
 const AppContext = createContext<AppContextValue | null>(null);
@@ -181,6 +183,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const retryLoad = useCallback(() => setLoadNonce(n => n + 1), []);
 
+  const flushSave = useCallback(async () => {
+    const run = pendingSave.current;
+    pendingSave.current = null;
+    if (run) await Promise.race([run(), new Promise(resolve => setTimeout(resolve, BACKUP_TIMEOUT_MS))]);
+  }, []);
+
   // Dev-only maintenance hook for scripted data fixes during development.
   useEffect(() => {
     if (!import.meta.env.DEV) return;
@@ -201,8 +209,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
       docBytes: serialized.length,
       isTimerVisible,
       setIsTimerVisible,
+      flushSave,
     }),
-    [state, phase, loadError, retryLoad, completeOnboarding, saveStatus, serialized, isTimerVisible],
+    [state, phase, loadError, retryLoad, completeOnboarding, saveStatus, serialized, isTimerVisible, flushSave],
   );
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>;

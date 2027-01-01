@@ -173,9 +173,10 @@
   }
 }
 
-@media (max-width: 1023px) {
+/* Sit above the bottom nav, which only shows on phones. */
+@media (max-width: 767px) {
   .bar {
-    bottom: calc(var(--bottomnav-h) + var(--space-3));
+    bottom: calc(var(--bottomnav-h) + var(--space-3) + env(safe-area-inset-bottom));
   }
 }
 

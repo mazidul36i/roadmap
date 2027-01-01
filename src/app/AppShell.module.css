@@ -299,7 +299,7 @@
 @media (max-width: 767px) {
   .content {
     padding-top: var(--space-5);
-    padding-bottom: calc(var(--bottomnav-h) + var(--space-10) + env(safe-area-inset-bottom));
+    padding-bottom: calc(var(--bottomnav-h) + var(--space-10) + env(safe-area-inset-bottom) + var(--session-bar-space, 0px));
   }
 }
 

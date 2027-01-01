@@ -2,7 +2,7 @@ import { NavLink, useLocation, useNavigate } from "react-router-dom";
 import { LogOut, PanelLeftClose, PanelLeftOpen, Settings, Trophy } from "lucide-react";
 import { useAuth } from "@context/AuthContext";
 import { useApp } from "@context/AppContext";
-import { useConfirm } from "@context/ConfirmationContext";
+import { useSignOut } from "./useSignOut";
 import { IconButton, Menu, Tooltip, cx } from "@ui/index";
 import { levelInfo } from "@lib/levels";
 import { dueCardCount, initials } from "@lib/selectors";
@@ -20,9 +20,8 @@ interface SidebarProps {
 }
 
 export function Sidebar({ rail, onToggleRail, onNavigate, inSheet }: SidebarProps) {
-  const { user, logout } = useAuth();
+  const { user } = useAuth();
   const { state } = useApp();
-  const { confirm } = useConfirm();
   const navigate = useNavigate();
   const { pathname } = useLocation();
   const active = activeNavItem(pathname);
@@ -58,15 +57,7 @@ export function Sidebar({ rail, onToggleRail, onNavigate, inSheet }: SidebarProp
     );
   };
 
-  const signOut = async () => {
-    const ok = await confirm({
-      title: "Sign out?",
-      message: "Your progress is saved to the cloud. You can sign back in any time.",
-      confirmText: "Sign out",
-      type: "warning",
-    });
-    if (ok) await logout();
-  };
+  const signOut = useSignOut();
 
   return (
     <aside className={cx(s.sidebar, rail && s.rail)} aria-label="Primary" style={inSheet ? { position: "static", height: "100%", border: "none" } : undefined}>

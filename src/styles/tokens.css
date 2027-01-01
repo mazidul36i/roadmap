@@ -39,8 +39,8 @@
   --xp-soft: rgba(255, 197, 61, 0.14);
   --success: #34d399;
   --success-soft: rgba(52, 211, 153, 0.14);
-  --warning: #fbbf24;
-  --warning-soft: rgba(251, 191, 36, 0.14);
+  --warning: #f59e0b;
+  --warning-soft: rgba(245, 158, 11, 0.14);
   --danger: #f87171;
   --danger-soft: rgba(248, 113, 113, 0.14);
   --info: #38bdf8;
@@ -173,8 +173,8 @@
   --brand-soft: rgba(194, 65, 12, 0.1);
   --brand-glow: rgba(194, 65, 12, 0.22);
 
-  --xp: #b45309;
-  --xp-soft: rgba(180, 83, 9, 0.1);
+  --xp: #a16207;
+  --xp-soft: rgba(161, 98, 7, 0.1);
   --success: #047857;
   --success-soft: rgba(4, 120, 87, 0.1);
   --warning: #b45309;
