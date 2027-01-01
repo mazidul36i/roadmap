@@ -110,6 +110,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, [userId, loadNonce]);
 
   // ── Save (debounced) ────────────────────────────────────────────────────────
+  const pendingSave = useRef<(() => Promise<void>) | null>(null);
   const serialized = useMemo(() => JSON.stringify(state), [state]);
 
   useEffect(() => {
@@ -117,7 +118,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     if (serialized === lastSaved.current) return;
 
     setSaveStatus("saving");
-    const timer = setTimeout(async () => {
+    const run = async () => {
       const write = setDoc(doc(db, "users", userId), state);
       // With the persistent cache an offline write is queued locally and the
       // promise settles only once the server acknowledges it.
@@ -130,10 +131,36 @@ export function AppProvider({ children }: { children: ReactNode }) {
         console.error("Forge: failed to save", error);
         setSaveStatus("error");
       }
+    };
+    pendingSave.current = run;
+    const timer = setTimeout(() => {
+      if (pendingSave.current !== run) return;
+      pendingSave.current = null;
+      void run();
     }, SAVE_DEBOUNCE_MS);
 
-    return () => clearTimeout(timer);
+    return () => {
+      clearTimeout(timer);
+      if (pendingSave.current === run) pendingSave.current = null;
+    };
   }, [serialized, state, userId]);
+
+  // Write right away when the tab is hidden or closed, so the last edits
+  // inside the debounce window aren't lost.
+  useEffect(() => {
+    const flush = (e: Event) => {
+      if (e.type !== "pagehide" && document.visibilityState !== "hidden") return;
+      const run = pendingSave.current;
+      pendingSave.current = null;
+      void run?.();
+    };
+    window.addEventListener("pagehide", flush);
+    document.addEventListener("visibilitychange", flush);
+    return () => {
+      window.removeEventListener("pagehide", flush);
+      document.removeEventListener("visibilitychange", flush);
+    };
+  }, []);
 
   useEffect(() => {
     const onOffline = () => setSaveStatus(s => (s === "saving" || s === "saved" || s === "idle" ? "offline" : s));

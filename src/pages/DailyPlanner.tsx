@@ -3,11 +3,12 @@ import { CalendarDays, Plus, Trash2 } from "lucide-react";
 import { uid, useApp } from "@context/AppContext";
 import { useConfirm } from "@context/ConfirmationContext";
 import type { DayLog } from "@app-types/index";
+import { localDateKey } from "@lib/dates";
 
 const FOCUS_AREAS = ["DSA", "System Design", "Story Bank", "Applications", "Mock Interviews", "Resume", "Networking", "Other"];
 
 const emptyLog = (): Omit<DayLog, "id"> => ({
-  date: new Date().toISOString().slice(0, 10),
+  date: localDateKey(),
   focusArea: "DSA",
   plannedTime: 3,
   completedTime: 0,

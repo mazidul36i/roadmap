@@ -3,6 +3,7 @@ import { useParams } from "react-router-dom";
 import { Plus, Search, Tag, Trash2, X, Wand2 } from "lucide-react";
 import { uid, useApp } from "@context/AppContext";
 import { useConfirm } from "@context/ConfirmationContext";
+import { useToast } from "@context/ToastContext";
 import type { Note, NoteCategory } from "@app-types/index";
 import { aiSummarize, aiTags } from "@lib/legacyAi";
 
@@ -25,6 +26,7 @@ import Editor from "@components/Editor";
 export default function Notes() {
   const { state, dispatch } = useApp();
   const { confirm } = useConfirm();
+  const { toast } = useToast();
   const [category, setCategory] = useState<NoteCategory | "all">("all");
   const [search, setSearch] = useState("");
   const [selected, setSelected] = useState<string | null>(null);
@@ -42,6 +44,7 @@ export default function Notes() {
   const selectedNote = selected ? state.notes.find(n => n.id === selected) : null;
 
   const startCreate = () => {
+    flush();
     setForm(emptyNote());
     setCreating(true);
     setSelected(null);
@@ -69,26 +72,45 @@ export default function Notes() {
     }
   };
 
-  // Autosave on content change
+  // Autosave shortly after typing stops. A pending save is run, not dropped, when
+  // another note is opened or the page is left.
+  const saveRef = useRef(save);
+  saveRef.current = save;
+  const flush = () => {
+    if (!saveTimer.current) return;
+    clearTimeout(saveTimer.current);
+    saveTimer.current = null;
+    saveRef.current();
+  };
   useEffect(() => {
     if (!selected && !creating) return;
     clearTimeout(saveTimer.current);
-    saveTimer.current = setTimeout(save, 600);
-    return () => clearTimeout(saveTimer.current);
+    saveTimer.current = setTimeout(() => {
+      saveTimer.current = null;
+      saveRef.current();
+    }, 600);
   }, [form]);
+  useEffect(() => () => flush(), []);
 
   const openNote = (note: Note) => {
+    flush();
+    setAiSummary(null);
     setSelected(note.id);
     setCreating(false);
     setForm({ title: note.title, content: note.content, category: note.category, tags: note.tags });
   };
 
   // Deep link: /notes/:id opens that note.
+  // Opens once per link, so adding or deleting notes later doesn't jump back to it.
   const { id: routeNoteId } = useParams<{ id: string }>();
+  const openedRoute = useRef<string | null>(null);
   useEffect(() => {
-    if (!routeNoteId || routeNoteId === selected) return;
+    if (!routeNoteId || openedRoute.current === routeNoteId) return;
     const note = state.notes.find(n => n.id === routeNoteId);
-    if (note) openNote(note);
+    if (note) {
+      openedRoute.current = routeNoteId;
+      openNote(note);
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [routeNoteId, state.notes.length]);
 
@@ -102,13 +124,9 @@ export default function Notes() {
 
   const [isGeneratingTags, setIsGeneratingTags] = useState(false);
   const handleGenerateTags = async () => {
-    if (!form.content || form.content.length < 20) return alert("Note is too short for tagging.");
+    if (!form.content || form.content.length < 20) return toast("Write a little more before suggesting tags.", "info");
     setIsGeneratingTags(true);
     try {
-      const prompt = `Extract 2-4 highly relevant, single-word or short-phrase keywords from this note content to use as tags. 
-Content: ${form.content.replace(/<[^>]+>/g, '')}
-Return a JSON array of strings.`;
-      void prompt;
       const tags = await aiTags(form.content.replace(/<[^>]+>/g, " "));
       {
         setForm(f => {
@@ -118,7 +136,7 @@ Return a JSON array of strings.`;
       }
     } catch (e) {
       console.error(e);
-      alert("Failed to generate tags.");
+      toast("Couldn't suggest tags. Try again in a moment.", "error");
     } finally {
       setIsGeneratingTags(false);
     }
@@ -128,24 +146,21 @@ Return a JSON array of strings.`;
   const [aiSummary, setAiSummary] = useState<string | null>(null);
   
   const handleSummarize = async () => {
-    if (!form.content || form.content.length < 50) return alert("Note is too short to summarize.");
+    if (!form.content || form.content.length < 50) return toast("Write a little more before summarizing.", "info");
     setIsSummarizing(true);
     try {
-      const prompt = `Summarize the following note into 3-4 concise bullet points. Return ONLY the bullet points, starting each with a dash (-).
-Note Content: ${form.content.replace(/<[^>]+>/g, '')}`;
-      void prompt;
       const summary = await aiSummarize(form.content.replace(/<[^>]+>/g, " "), form.title);
       setAiSummary(summary);
     } catch (e) {
       console.error(e);
-      alert("Failed to summarize note.");
+      toast("Couldn't summarize this note. Try again in a moment.", "error");
     } finally {
       setIsSummarizing(false);
     }
   };
 
   return (
-    <div style={{ display: "grid", gridTemplateColumns: "220px 1fr", gap: 20, minHeight: "70vh" }}>
+    <div className="notes-layout">
       {/* Sidebar */}
       <div>
         <button className="btn btn-primary w-full mb-16" onClick={startCreate}><Plus size={14} /> New Note</button>

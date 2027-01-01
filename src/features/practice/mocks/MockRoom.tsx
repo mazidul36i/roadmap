@@ -236,8 +236,11 @@ export default function MockRoom() {
 
   const end = async () => {
     if (!live) return;
-    controller.current?.abort();
-    setPending(null);
+    // Stop a reply that's still streaming only once they've confirmed.
+    const stopReply = () => {
+      controller.current?.abort();
+      setPending(null);
+    };
     const finished = live.messages.some(m => m.role === "assistant" && m.content.includes(END_MARKER));
     if (live.messages.filter(m => m.role === "user").length === 0) {
       if (
@@ -248,6 +251,7 @@ export default function MockRoom() {
           type: "warning",
         })
       ) {
+        stopReply();
         saveLive(null);
         setLive(null);
         setPhase("setup");
@@ -263,6 +267,7 @@ export default function MockRoom() {
       }))
     )
       return;
+    stopReply();
     void score(live);
   };
 

@@ -3446,3 +3446,7 @@ button:disabled {
     flex-wrap: wrap;
   }
 }
+
+/* Notes: sidebar + editor, one column on small screens */
+.notes-layout { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 20px; min-height: 70vh; }
+@media (max-width: 767px) { .notes-layout { grid-template-columns: 1fr; min-height: 0; } }

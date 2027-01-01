@@ -1,8 +1,9 @@
-import { useState, useMemo } from "react";
+import { useEffect, useState, useMemo } from "react";
 import { ChevronRight, Search, Plus, X, Loader2, Wand2, ExternalLink } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { Link } from "react-router-dom";
 import { uid, useApp } from "@context/AppContext";
+import { useConfirm } from "@context/ConfirmationContext";
 import type { DSADifficulty, DSAPlatform, DSAProblem } from "@app-types/index";
 import { DSA_PATTERNS, type DSACategory, type SubPattern, type Technique } from "@data/dsaPatterns";
 
@@ -206,7 +207,7 @@ function TechniqueNode({
                   <ExternalLink size={11} />
                 </a>
               )}
-              <Link to={`/dsa/${p.id}`} className="pmap-open-link">Open →</Link>
+              <Link to={`/practice/problems/${p.id}`} className="pmap-open-link">Open →</Link>
               <button
                 className="pmap-delete-btn"
                 onClick={e => { e.stopPropagation(); onDeleteProblem(p.id); }}
@@ -278,7 +279,7 @@ function CategoryNode({
   defaultExpanded: boolean;
 }) {
   const [expanded, setExpanded] = useState(defaultExpanded);
-  useMemo(() => { setExpanded(defaultExpanded); }, [defaultExpanded]);
+  useEffect(() => { setExpanded(defaultExpanded); }, [defaultExpanded]);
 
   const linkedProblems = useMemo(() =>
     category.subPatterns.flatMap(s => s.techniques).flatMap(t => problemsByNodeId.get(t.id) ?? []),
@@ -380,7 +381,15 @@ export default function DSAPatterns() {
   );
   const totalPct = totalLinked > 0 ? Math.round((totalSolved / totalLinked) * 100) : 0;
 
-  const handleDeleteProblem = (id: string) => dispatch({ type: "DELETE_DSA", id });
+  const { confirm } = useConfirm();
+  const handleDeleteProblem = (id: string) =>
+    confirm({
+      title: "Delete this problem?",
+      message: "It's removed from your problem list too, along with its notes.",
+      type: "danger",
+      confirmText: "Delete",
+      onConfirm: () => dispatch({ type: "DELETE_DSA", id }),
+    });
 
   const isSearching = query.trim().length > 0;
 

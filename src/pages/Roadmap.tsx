@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useLocation } from "react-router-dom";
 import { AnimatePresence, motion } from "framer-motion";
 import {
   Check,
@@ -69,6 +70,7 @@ function EditableText({
       return (
         <textarea
           autoFocus
+          onClick={e => e.stopPropagation()}
           className="form-textarea"
           style={{
             ...style,
@@ -90,6 +92,7 @@ function EditableText({
     return (
       <input
         autoFocus
+        onClick={e => e.stopPropagation()}
         className="form-input"
         style={{
           ...style,
@@ -115,6 +118,7 @@ function EditableText({
       style={{ ...style }}
       onClick={(e) => {
         e.stopPropagation();
+        setTempValue(value);
         setIsEditing(true);
       }}
     >
@@ -140,6 +144,18 @@ export default function Roadmap() {
   const [openNotes, setOpenNotes] = useState<Set<string>>(new Set());
   const [mockPrep, setMockPrep] = useState<{ weekTitle: string; questions: string[] } | null>(null);
   const [copied, setCopied] = useState<number | null>(null);
+
+  // The command palette links to /plan#task-<id>: open that week and scroll to the task.
+  const { hash } = useLocation();
+  useEffect(() => {
+    const id = hash.startsWith("#task-") ? hash.slice(6) : "";
+    const week = id && state.weeks.find(w => w.tasks.some(t => t.id === id));
+    if (!week) return;
+    setOpenWeeks(s => new Set(s).add(week.id));
+    const t = setTimeout(() => document.getElementById(`task-${id}`)?.scrollIntoView({ block: "center", behavior: "smooth" }), 350);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hash]);
 
   const toggle = (id: string) => setOpenWeeks(s => {
     const n = new Set(s);
@@ -250,7 +266,7 @@ export default function Roadmap() {
                   {week.tasks.map(task => {
                     const noteOpen = openNotes.has(task.id);
                     return (
-                      <motion.div layout key={task.id}>
+                      <motion.div layout key={task.id} id={`task-${task.id}`}>
                         <motion.div
                           className="task-row"
                           whileHover={{ x: 4 }}
@@ -399,7 +415,7 @@ export default function Roadmap() {
               </div>
 
               <div className="flex gap-8" style={{ marginTop: 16 }}>
-                <button className="btn btn-primary" style={{ flex: 1 }} onClick={() => setMockPrep(null)}>Got it!
+                <button className="btn btn-primary" style={{ flex: 1 }} onClick={() => setMockPrep(null)}>Done
                 </button>
                 <button
                   className="btn btn-secondary"

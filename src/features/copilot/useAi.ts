@@ -53,10 +53,12 @@ export function useAiText<M extends TextMode>(mode: M) {
       setError(null);
       setTruncated(false);
       setStatus("loading");
+      let streamed = "";
       try {
         const res = await ai.stream(mode, input, {
           signal: ctrl.signal,
           onText: t => {
+            streamed = t;
             setText(t);
             setStatus("streaming");
           },
@@ -68,7 +70,8 @@ export function useAiText<M extends TextMode>(mode: M) {
         return res.text;
       } catch (e) {
         if (ctrl.signal.aborted) {
-          setStatus(text ? "done" : "idle");
+          // Stopped by the user keeps what streamed so far; a newer run owns the state otherwise.
+          if (controller.current === ctrl) setStatus(streamed ? "done" : "idle");
           return;
         }
         setError(e instanceof Error ? e.message : String(e));

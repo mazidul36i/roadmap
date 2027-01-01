@@ -205,7 +205,10 @@ function Game({ def }: { def: GameDef }) {
   useEffect(() => {
     if (phase !== "playing") return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.target instanceof HTMLInputElement) return;
+      const t = e.target as HTMLElement;
+      if (e.ctrlKey || e.metaKey || e.altKey || t.closest("input, textarea, select, [contenteditable='true']")) return;
+      // A focused button already handles Enter and Space itself.
+      if (t instanceof HTMLButtonElement && !t.disabled && (e.key === "Enter" || e.key === " ")) return;
       if (feedback && (e.key === "Enter" || e.key === " ")) {
         e.preventDefault();
         next();
