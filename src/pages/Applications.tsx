@@ -275,7 +275,10 @@ function ListView({ apps, onOpen, onStatusChange }: {
                 <td className={p.cellRole} title={a.role}>{a.role}</td>
                 <td className={cx(p.hideSm, p.cellMuted)} title={a.location}>{a.location}</td>
                 <td><StatusSelect app={a} onChange={s => onStatusChange(a.id, s)} /></td>
-                <td className={cx(p.hideSm, p.cellMuted)} title={a.createdAt ? new Date(a.createdAt).toLocaleString() : ""}>{relativeDay(a.createdAt)}</td>
+                <td className={cx(p.hideSm, p.cellMuted)} title={a.createdAt ? new Date(a.createdAt).toLocaleString() : ""}>
+                  {relativeDay(a.createdAt)}
+                  {isQuiet(a) && <Hourglass size={11} className={p.quietIcon} role="img" aria-label={`No update in ${QUIET_DAYS}+ days`} />}
+                </td>
                 <td className={cx(p.hideMd, p.cellMuted)}>{next !== null ? shortDate(next) : ""}</td>
                 <td className={cx(p.hideMd, p.cellMuted)}>{a.comp}</td>
                 <td className={p.cellTracker}><TrackerButton app={a} compact /></td>
