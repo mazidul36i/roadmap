@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useState, type CSSProperties } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { ArrowRight, BookOpen, Brain, Check, Clock, Code2, NotebookPen, Play, Sparkles, X } from "lucide-react";
+import { ArrowRight, BookOpen, Brain, Check, Clock, Code2, Info, NotebookPen, Play, X } from "lucide-react";
 import { uid, useApp } from "@context/AppContext";
 import { Button, Card, Segmented, Textarea, cx } from "@ui/index";
 import { celebrate } from "@lib/celebrate";
@@ -25,13 +25,15 @@ export default function SessionPage() {
   const [reflection, setReflection] = useState("");
   const preview = useMemo(() => buildPlan(state, length), [state, length]);
 
+  // Esc leaves; on the summary it also ends the session, like the Done button.
+  const onEsc = useRef(() => {});
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && !(e.target instanceof HTMLTextAreaElement)) navigate("/");
+      if (e.key === "Escape" && !(e.target instanceof HTMLTextAreaElement)) onEsc.current();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [navigate]);
+  }, []);
 
   const finished = session?.finishedAt;
   useEffect(() => {
@@ -65,6 +67,7 @@ export default function SessionPage() {
     end();
     navigate(to);
   };
+  onEsc.current = () => (session?.finishedAt ? close() : navigate("/"));
 
   // ─── Summary ─────────────────────────────────────────────────────────────────
   if (session?.finishedAt) {
@@ -73,9 +76,9 @@ export default function SessionPage() {
     const done = session.stages.filter(st => st.doneAt).length;
     return (
       <div className={s.screen}>
-        <Card padding="roomy" blueprint glow accent="var(--brand)" className={s.panel}>
+        <Card padding="roomy" accent="var(--brand)" className={s.panel}>
           <div className="u-eyebrow">Session complete</div>
-          <h1 className={s.title}>Nice work.</h1>
+          <h1 className={s.title}>Session done</h1>
           <div className={s.summary}>
             <div>
               <strong style={{ color: "var(--xp)" }}>+{xp}</strong>
@@ -180,9 +183,9 @@ export default function SessionPage() {
       <Link to="/" className={s.exit}>
         <X size={16} aria-hidden /> Exit <span className="u-faint">(Esc)</span>
       </Link>
-      <Card padding="roomy" blueprint className={s.panel}>
+      <Card padding="roomy" className={s.panel}>
         <div className="u-eyebrow">Today's session</div>
-        <h1 className={s.title}>Let's forge something.</h1>
+        <h1 className={s.title}>Start a study session</h1>
         <p className="u-muted">
           A guided block: warm up your memory, learn one thing, practise it, then lock it in. The bar at the bottom of the screen walks you through it.
         </p>
@@ -201,7 +204,7 @@ export default function SessionPage() {
           Start session
         </Button>
         <p className="u-xs u-faint u-row" style={{ ["--row-gap" as string]: "6px" }}>
-          <Sparkles size={12} aria-hidden /> Stages tick themselves off as you review, finish lessons and solve problems.
+          <Info size={12} aria-hidden /> Stages tick themselves off as you review, finish lessons and solve problems.
         </p>
       </Card>
     </div>

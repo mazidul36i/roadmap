@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { CalendarDays, Plus, Trash2 } from "lucide-react";
+import { CalendarDays, Pencil, Plus, Trash2 } from "lucide-react";
 import { uid, useApp } from "@context/AppContext";
 import { useConfirm } from "@context/ConfirmationContext";
 import type { DayLog } from "@app-types/index";
@@ -117,7 +117,7 @@ export default function DailyPlanner() {
                         className={`badge ${efficiency >= 80 ? "badge-success" : efficiency >= 50 ? "badge-warning" : "badge-danger"}`}>
                         {log.completedTime}h / {log.plannedTime}h
                       </span>
-                      <button className="btn btn-ghost btn-icon" onClick={() => edit(log)} title="Edit">✏️</button>
+                      <button className="btn btn-ghost btn-icon" onClick={() => edit(log)} title="Edit" aria-label="Edit entry"><Pencil size={14} /></button>
                       <button 
                         className="btn btn-ghost btn-icon"
                         onClick={() => confirm({

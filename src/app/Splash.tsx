@@ -3,7 +3,7 @@ import { Button, Skeleton } from "@ui/index";
 import { BrandMark } from "./BrandMark";
 import s from "./AppShell.module.css";
 
-export function LoadingScreen({ label = "Lighting the forge…" }: { label?: string }) {
+export function LoadingScreen({ label = "Loading…" }: { label?: string }) {
   return (
     <div className={s.splash} role="status" aria-live="polite">
       <div className={s.splashInner}>

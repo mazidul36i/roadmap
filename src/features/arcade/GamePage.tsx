@@ -252,7 +252,7 @@ function Game({ def }: { def: GameDef }) {
     return (
       <div className={s.gamePage} style={accent}>
         <BackLink />
-        <Card padding="roomy" blueprint glow accent={def.color} className={s.intro}>
+        <Card padding="roomy" accent={def.color} className={s.intro}>
           <span className={s.bigIcon}>
             <Icon size={36} aria-hidden />
           </span>
@@ -312,7 +312,7 @@ function Game({ def }: { def: GameDef }) {
     return (
       <div className={s.gamePage} style={accent}>
         <BackLink />
-        <Card padding="roomy" blueprint glow accent={def.color} className={s.over}>
+        <Card padding="roomy" accent={def.color} className={s.over}>
           <div className="u-eyebrow">{def.title}</div>
           <div className={s.finalScore}>{score}</div>
           {result?.best && (

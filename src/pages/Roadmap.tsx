@@ -10,7 +10,6 @@ import {
   Copy,
   MessageSquare,
   Plus,
-  Sparkles,
   StickyNote,
   Trash2,
   X
@@ -243,7 +242,6 @@ export default function Roadmap() {
                     padding: "10px 14px", marginBottom: 16,
                     display: "flex", alignItems: "flex-start", gap: 8
                   }}>
-                    <span style={{ marginTop: 2 }}>🎯</span>
                     <div style={{ flex: 1 }}>
                       <strong>Goal:</strong>{" "}
                       <EditableText
@@ -259,7 +257,7 @@ export default function Roadmap() {
                       }}
                       style={{ fontSize: "0.75rem", padding: "4px 8px" }}
                     >
-                      <Sparkles size={12} /> Mock Prep
+                      <MessageSquare size={12} /> Mock prep
                     </button>
                   </div>
 

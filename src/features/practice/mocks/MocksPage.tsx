@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { Mic, NotebookPen, Sparkles, Trophy } from "lucide-react";
+import { Gauge, Mic, NotebookPen, Sparkles, Trophy } from "lucide-react";
 import type { MockType } from "@app-types/index";
 import { useApp } from "@context/AppContext";
 import { Badge, ButtonLink, Card, Chip, EmptyState, PageHeader, Stat } from "@ui/index";
@@ -73,7 +73,7 @@ export default function MocksPage() {
       {mocks.length > 0 && (
         <div className={s.stats}>
           <Stat label="Mocks done" value={mocks.length} icon={<Mic size={18} />} />
-          <Stat label="Average (last 10)" value={`${avg}/10`} icon={<Sparkles size={18} />} hint="6 is borderline, 8+ is a strong hire" />
+          <Stat label="Average (last 10)" value={`${avg}/10`} icon={<Gauge size={18} />} hint="6 is borderline, 8+ is a strong hire" />
           <Stat label="Best score" value={`${best}/10`} icon={<Trophy size={18} />} accent="var(--xp)" />
           <Card padding="compact" className={s.trendCard}>
             <div className="u-xs u-faint">Trend</div>

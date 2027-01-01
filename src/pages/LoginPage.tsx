@@ -1,7 +1,19 @@
 import React, { useState } from "react";
 import { createUserWithEmailAndPassword, signInWithEmailAndPassword, updateProfile } from "firebase/auth";
 import { auth } from "@lib/firebase";
-import { Lock, LogIn, Mail, User as UserIcon, UserPlus } from "lucide-react";
+import { BrandMark } from "@app/BrandMark";
+
+// Firebase error codes, in words a person can act on.
+const AUTH_ERRORS: Record<string, string> = {
+  "auth/invalid-credential": "That email and password don't match.",
+  "auth/wrong-password": "That email and password don't match.",
+  "auth/user-not-found": "No account uses that email.",
+  "auth/invalid-email": "That email address doesn't look right.",
+  "auth/email-already-in-use": "An account already uses that email. Sign in instead.",
+  "auth/weak-password": "Use a password of at least 6 characters.",
+  "auth/too-many-requests": "Too many tries. Wait a minute, then try again.",
+  "auth/network-request-failed": "Can't reach the server. Check your connection.",
+};
 
 export default function LoginPage() {
   const [isLogin, setIsLogin] = useState(true);
@@ -15,16 +27,15 @@ export default function LoginPage() {
     e.preventDefault();
     setError("");
     setLoading(true);
-
     try {
       if (isLogin) {
-        await signInWithEmailAndPassword(auth, email, password);
+        await signInWithEmailAndPassword(auth, email.trim(), password);
       } else {
-        const userCredential = await createUserWithEmailAndPassword(auth, email, password);
-        await updateProfile(userCredential.user, { displayName: name });
+        const { user } = await createUserWithEmailAndPassword(auth, email.trim(), password);
+        await updateProfile(user, { displayName: name.trim() });
       }
     } catch (err: any) {
-      setError(err.message || "An error occurred");
+      setError(AUTH_ERRORS[err?.code] ?? "Something went wrong. Try again.");
     } finally {
       setLoading(false);
     }
@@ -32,66 +43,56 @@ export default function LoginPage() {
 
   return (
     <div className="login-page">
-      <div className="login-container animate-fade-in">
+      <div className="login-container">
         <div className="login-header">
-          <div className="logo-icon">
-            <div className="logo-pulse"></div>
-            <Lock size={32} />
-          </div>
-          <h1>Roadmap Tracker</h1>
-          <p>{isLogin ? "Welcome back! Please login to continue." : "Create an account to start tracking."}</p>
+          <BrandMark size={44} />
+          <h1>{isLogin ? "Sign in to Forge" : "Create your Forge account"}</h1>
+          <p>Your prep, pipeline and notes, saved to your account.</p>
         </div>
 
         <form onSubmit={handleSubmit} className="login-form">
-          {error && <div className="login-error">{error}</div>}
+          {error && <div className="login-error" role="alert">{error}</div>}
 
           {!isLogin && (
             <div className="form-group">
-              <label><UserIcon size={16} /> Full Name</label>
-              <input
-                type="text"
-                placeholder="John Doe"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                required
-              />
+              <label htmlFor="login-name">Name</label>
+              <input id="login-name" type="text" autoComplete="name" value={name} onChange={e => setName(e.target.value)} required />
             </div>
           )}
 
           <div className="form-group">
-            <label><Mail size={16} /> Email Address</label>
-            <input
-              type="email"
-              placeholder="name@example.com"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              required
-            />
+            <label htmlFor="login-email">Email</label>
+            <input id="login-email" type="email" autoComplete="email" value={email} onChange={e => setEmail(e.target.value)} required />
           </div>
 
           <div className="form-group">
-            <label><Lock size={16} /> Password</label>
+            <label htmlFor="login-password">Password</label>
             <input
+              id="login-password"
               type="password"
-              placeholder="••••••••"
+              autoComplete={isLogin ? "current-password" : "new-password"}
+              minLength={6}
               value={password}
-              onChange={(e) => setPassword(e.target.value)}
+              onChange={e => setPassword(e.target.value)}
               required
             />
           </div>
 
           <button type="submit" disabled={loading} className="login-button">
-            {loading ? "Please wait..." : isLogin ? (
-              <><LogIn size={18} /> Login</>
-            ) : (
-              <><UserPlus size={18} /> Sign Up</>
-            )}
+            {loading ? "One moment…" : isLogin ? "Sign in" : "Create account"}
           </button>
         </form>
 
         <div className="login-footer">
-          <button onClick={() => setIsLogin(!isLogin)} className="toggle-auth">
-            {isLogin ? "Don't have an account? Sign Up" : "Already have an account? Login"}
+          <button
+            type="button"
+            className="toggle-auth"
+            onClick={() => {
+              setIsLogin(!isLogin);
+              setError("");
+            }}
+          >
+            {isLogin ? "New here? Create an account" : "Have an account? Sign in"}
           </button>
         </div>
       </div>

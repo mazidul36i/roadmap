@@ -96,7 +96,7 @@
   width: 56px;
   height: 56px;
   border-radius: 50%;
-  background: linear-gradient(140deg, var(--brand), var(--xp));
+  background: var(--brand);
   color: var(--on-brand);
   font-family: var(--font-display);
   font-weight: 700;

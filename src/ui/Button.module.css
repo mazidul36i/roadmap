@@ -57,10 +57,6 @@
   --btn-bg-hover: var(--brand-hover);
 }
 
-.primary:hover:not(:disabled) {
-  box-shadow: 0 8px 24px -10px var(--brand-glow);
-}
-
 .secondary {
   --btn-bg: var(--surface-2);
   --btn-border: var(--border-strong);

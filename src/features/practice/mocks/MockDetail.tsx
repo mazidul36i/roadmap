@@ -134,7 +134,7 @@ function Detail({ initial, isNew }: { initial: MockInterview; isNew: boolean }) 
       <div className={s.detailGrid}>
         <div className={s.detailMain}>
           {form.ai && !isNew ? (
-            <Card padding="roomy" blueprint accent={MOCK_COLOR[form.type]} glow>
+            <Card padding="roomy" accent={MOCK_COLOR[form.type]}>
               <div className={s.scoreHead}>
                 <ProgressRing value={form.score} max={10} size={104} stroke={9} color={scoreColor} ariaLabel={`Overall ${form.score} out of 10`}>
                   <strong className="u-display" style={{ fontSize: "var(--fs-3xl)" }}>

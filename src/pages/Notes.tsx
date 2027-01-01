@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useParams } from "react-router-dom";
-import { Plus, Search, Tag, Trash2, X, Wand2 } from "lucide-react";
+import { NotebookPen, Plus, Search, Tag, Trash2, X, Wand2 } from "lucide-react";
 import { uid, useApp } from "@context/AppContext";
 import { useConfirm } from "@context/ConfirmationContext";
 import { useToast } from "@context/ToastContext";
@@ -336,7 +336,7 @@ export default function Notes() {
           </>
         ) : (
           <div className="empty-state">
-            <div className="empty-state-icon">📝</div>
+            <div className="empty-state-icon"><NotebookPen size={36} /></div>
             <h3>Select a note or create one</h3>
             <p>Your notes are searchable, taggable, and auto-saved.</p>
             <button className="btn btn-primary" onClick={startCreate}><Plus size={14} /> New Note</button>

@@ -458,7 +458,7 @@ function RehearseTab({ story }: { story: StoryCard }) {
 
   return (
     <div className={s.rehearseGrid}>
-      <Card padding="roomy" blueprint accent="var(--track-behavioral)" className={s.stage}>
+      <Card padding="roomy" accent="var(--track-behavioral)" className={s.stage}>
         <div className="u-eyebrow">Say it out loud</div>
         {phase === "ready" ? (
           <div className={s.qPick}>

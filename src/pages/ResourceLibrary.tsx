@@ -4,7 +4,6 @@ import {
   Plus,
   Search,
   Trash2,
-  X,
   BookOpen,
   Video,
   FileText,
@@ -17,7 +16,7 @@ import {
   Tag,
   Copy
 } from "lucide-react";
-import { uid, useApp } from "@context/AppContext";
+import { useApp } from "@context/AppContext";
 import { useConfirm } from "@context/ConfirmationContext";
 import type { Resource, ResourceType } from "@app-types/index";
 import { useNavigate } from "react-router-dom";
@@ -42,124 +41,10 @@ const emptyResource = (): Omit<Resource, "id" | "createdAt"> => ({
   isPinned: false
 });
 
-function ResourceModal({ resource, onClose, onSave }: {
-  resource: Partial<Resource> & { id?: string };
-  onClose: () => void;
-  onSave: (r: any) => void
-}) {
-  const [form, setForm] = useState<any>({ ...emptyResource(), ...resource });
-  const [tagInput, setTagInput] = useState("");
-
-  const set = (k: string, v: any) => setForm((f: any) => ({ ...f, [k]: v }));
-
-  const addTag = () => {
-    const t = tagInput.trim();
-    if (t && !form.tags.includes(t)) {
-      set("tags", [...form.tags, t]);
-    }
-    setTagInput("");
-  };
-
-  const removeTag = (t: string) => set("tags", form.tags.filter((x: string) => x !== t));
-
-  return (
-    <div className="modal-overlay" onClick={onClose}>
-      <div className="modal modal-lg" onClick={e => e.stopPropagation()}>
-        <div className="modal-header">
-          <h2 className="modal-title">{form.id ? "Edit Resource" : "Add Resource"}</h2>
-          <button className="btn btn-ghost btn-icon" onClick={onClose}><X size={16} /></button>
-        </div>
-        
-        <div className="form-group">
-          <label className="form-label">Title</label>
-          <input 
-            className="form-input" 
-            value={form.title} 
-            onChange={e => set("title", e.target.value)}
-            placeholder="e.g. System Design Primer" 
-          />
-        </div>
-
-        <div className="form-group">
-          <label className="form-label">URL</label>
-          <input 
-            className="form-input" 
-            value={form.url} 
-            onChange={e => set("url", e.target.value)}
-            placeholder="https://..." 
-          />
-        </div>
-
-        <div className="grid-2" style={{ gap: 12 }}>
-          <div className="form-group">
-            <label className="form-label">Type</label>
-            <select className="form-select" value={form.type} onChange={e => set("type", e.target.value)}>
-              {TYPES.map(t => <option key={t.value} value={t.value}>{t.label}</option>)}
-            </select>
-          </div>
-          <div className="form-group">
-            <label className="form-label">Category</label>
-            <select className="form-select" value={form.category} onChange={e => set("category", e.target.value)}>
-              {CATEGORIES.map(c => <option key={c} value={c}>{c.charAt(0).toUpperCase() + c.slice(1)}</option>)}
-            </select>
-          </div>
-        </div>
-
-        <div className="form-group">
-          <label className="form-label">Notes (Optional)</label>
-          <textarea 
-            className="form-textarea" 
-            style={{ minHeight: 80 }} 
-            value={form.notes}
-            onChange={e => set("notes", e.target.value)}
-            placeholder="Why is this useful?" 
-          />
-        </div>
-
-        <div className="form-group">
-          <label className="form-label">Tags</label>
-          <div className="flex gap-8 mb-8" style={{ flexWrap: "wrap" }}>
-            {form.tags.map((t: string) => (
-              <span key={t} className="tag">
-                {t} <X size={10} style={{ marginLeft: 4, cursor: "pointer" }} onClick={() => removeTag(t)} />
-              </span>
-            ))}
-          </div>
-          <div className="flex gap-8">
-            <input 
-              className="form-input" 
-              value={tagInput} 
-              onChange={e => setTagInput(e.target.value)}
-              onKeyDown={e => e.key === "Enter" && addTag()}
-              placeholder="Add tag..." 
-            />
-            <button className="btn btn-secondary" onClick={addTag}>Add</button>
-          </div>
-        </div>
-
-        <div className="flex gap-8" style={{ justifyContent: "flex-end", marginTop: 12 }}>
-          <button className="btn btn-ghost" onClick={onClose}>Cancel</button>
-          <button className="btn btn-primary" onClick={() => {
-            if (form.title.trim() && form.url.trim()) {
-              onSave(form);
-              onClose();
-            } else {
-              alert("Please provide both a title and a valid URL.");
-            }
-          }}>
-            Save Resource
-          </button>
-        </div>
-      </div>
-    </div>
-  );
-}
-
 export default function ResourceLibrary() {
   const { state, dispatch } = useApp();
   const { confirm } = useConfirm();
   const navigate = useNavigate();
-  const [modal, setModal] = useState<(Partial<Resource> & { id?: string }) | null>(null);
   const [search, setSearch] = useState("");
   const [filterCategory, setFilterCategory] = useState<string | "all">("all");
   const [filterType, setFilterType] = useState<string | "all">("all");
@@ -177,11 +62,6 @@ export default function ResourceLibrary() {
 
   const pinned = filtered.filter(r => r.isPinned);
   const others = filtered.filter(r => !r.isPinned);
-
-  const onSave = (r: any) => {
-    if (r.id) dispatch({ type: "UPDATE_RESOURCE", resource: r });
-    else dispatch({ type: "ADD_RESOURCE", resource: { ...r, id: uid(), createdAt: new Date().toISOString() } });
-  };
 
   const ResourceCard = ({ r }: { r: Resource }) => {
     const typeInfo = TYPES.find(t => t.value === r.type) || TYPES[0];
@@ -333,7 +213,7 @@ export default function ResourceLibrary() {
         </h2>
         {filtered.length === 0 ? (
           <div className="empty-state">
-            <div className="empty-state-icon">📚</div>
+            <div className="empty-state-icon"><BookOpen size={36} /></div>
             <h3>No resources found</h3>
             <p>Try adjusting your filters or add a new resource.</p>
           </div>
@@ -344,7 +224,6 @@ export default function ResourceLibrary() {
         )}
       </section>
 
-      {modal && <ResourceModal resource={modal} onClose={() => setModal(null)} onSave={onSave} />}
     </div>
   );
 }

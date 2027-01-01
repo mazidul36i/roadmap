@@ -5,7 +5,7 @@
   display: grid;
   place-items: center;
   padding: var(--space-8) var(--gutter);
-  background: radial-gradient(1200px 600px at 50% -10%, var(--brand-soft), transparent 60%), var(--bg);
+  background: var(--bg);
   position: relative;
 }
 

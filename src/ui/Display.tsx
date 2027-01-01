@@ -8,10 +8,8 @@ import s from "./Display.module.css";
 interface CardProps extends HTMLAttributes<HTMLDivElement> {
   padding?: "flush" | "compact" | "normal" | "roomy";
   raised?: boolean;
-  /** CSS colour (usually a var()) for the accent edge / glow / icons. */
+  /** CSS colour (usually a var()) for the accent edge and icons. */
   accent?: string;
-  glow?: boolean;
-  blueprint?: boolean;
   /** Render as a router link; makes the whole card interactive. */
   to?: string;
   interactive?: boolean;
@@ -22,8 +20,6 @@ export function Card({
   padding = "normal",
   raised,
   accent,
-  glow,
-  blueprint,
   to,
   interactive,
   as: Tag = "div",
@@ -37,8 +33,6 @@ export function Card({
     padding !== "normal" && s[padding],
     raised && s.raised,
     accent && s.accent,
-    glow && s.glow,
-    blueprint && s.blueprint,
     (to || interactive) && s.interactive,
     className,
   );

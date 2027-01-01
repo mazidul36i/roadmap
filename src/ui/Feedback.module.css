@@ -43,7 +43,7 @@
 .toast.xp {
   --tone: var(--xp);
   border-color: color-mix(in srgb, var(--xp) 40%, transparent);
-  background: linear-gradient(120deg, color-mix(in srgb, var(--xp) 12%, var(--surface-2)), var(--surface-2) 60%);
+  background: color-mix(in srgb, var(--xp) 12%, var(--surface-2));
 }
 
 .toastIcon {

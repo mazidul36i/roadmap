@@ -66,7 +66,7 @@ export function WelcomeDialog() {
           </li>
         </ul>
         <Button variant="primary" size="lg" onClick={close} autoFocus>
-          Let's forge
+          Get started
         </Button>
       </div>
     </Dialog>

@@ -1,6 +1,6 @@
 import type { CSSProperties, ReactNode } from "react";
 import { Link } from "react-router-dom";
-import { AlertTriangle, ArrowUpRight, Gauge, GraduationCap, HelpCircle, ListOrdered, Sparkles } from "lucide-react";
+import { AlertTriangle, ArrowUpRight, Gauge, GraduationCap, HelpCircle, Lightbulb, ListOrdered, Sparkles } from "lucide-react";
 import type { DSAProblem } from "@app-types/index";
 import { LESSON_BY_ID, lessonPath } from "@content/catalog";
 import { cardSkills } from "@lib/problemBrief";
@@ -85,7 +85,7 @@ export function BriefDetails({ problem }: { problem: DSAProblem }) {
         <PatternLinks skills={skills} />
       </Section>
       {b.insight && (
-        <Section label="Key insight" icon={<Sparkles size={14} aria-hidden />} tone="insight">
+        <Section label="Key insight" icon={<Lightbulb size={14} aria-hidden />} tone="insight">
           <p>{b.insight}</p>
         </Section>
       )}

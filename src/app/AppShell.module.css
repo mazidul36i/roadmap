@@ -189,7 +189,7 @@
   height: 36px;
   flex-shrink: 0;
   border-radius: 50%;
-  background: linear-gradient(140deg, var(--brand), var(--xp));
+  background: var(--brand);
   color: var(--on-brand);
   font-family: var(--font-display);
   font-weight: 700;
@@ -573,5 +573,5 @@
 }
 
 @keyframes breathe {
-  50% { transform: scale(1.06); filter: drop-shadow(0 0 18px var(--brand-glow)); }
+  50% { opacity: 0.6; }
 }

@@ -5,7 +5,7 @@ export default function NotFound() {
   return (
     <EmptyState
       icon={<Compass size={26} />}
-      title="This page wandered off"
+      title="Page not found"
       actions={
         <>
           <ButtonLink to="/" variant="primary" icon={<Home size={16} />}>
