@@ -6,6 +6,7 @@ import {
   persistentMultipleTabManager,
 } from "firebase/firestore";
 import { initializeAppCheck, ReCaptchaV3Provider } from "firebase/app-check";
+import { getStorage } from "firebase/storage";
 
 declare global {
   // Read by the App Check SDK to switch on debug mode (development only).
@@ -47,5 +48,8 @@ export const db = initializeFirestore(app, {
   localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }),
   ignoreUndefinedProperties: true,
 });
+
+/** Note images: users/{uid}/note-images/{file} (see storage.rules). */
+export const storage = getStorage(app);
 
 export default app;
