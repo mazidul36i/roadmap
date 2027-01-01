@@ -28,6 +28,8 @@ export interface PipelineFilters {
   statuses: AppStatus[];
   addedWithin: AddedWithin;
   hideClosed: boolean;
+  /** Only applications with no update in QUIET_DAYS. */
+  quietOnly?: boolean;
 }
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -88,6 +90,7 @@ export function filterApps(apps: Application[], f: PipelineFilters, now = Date.n
     if (f.statuses.length && !f.statuses.includes(a.status)) return false;
     if (f.hideClosed && CLOSED_STATUSES.includes(a.status) && !f.statuses.includes(a.status)) return false;
     if (cutoff && time(a.createdAt) < cutoff) return false;
+    if (f.quietOnly && !isQuiet(a, now)) return false;
     return matchesQuery(a, f.query);
   });
 }

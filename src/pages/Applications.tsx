@@ -16,7 +16,7 @@ import {
 } from "@dnd-kit/core";
 import { SortableContext, sortableKeyboardCoordinates, verticalListSortingStrategy, useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { useApp } from "@context/AppContext";
 import type { Application, AppStatus } from "@app-types/index";
 import { APP_STATUSES } from "@content/taxonomy";
@@ -277,6 +277,7 @@ function ListView({ apps, onOpen, onStatusChange }: {
                 <td><StatusSelect app={a} onChange={s => onStatusChange(a.id, s)} /></td>
                 <td className={cx(p.hideSm, p.cellMuted)} title={a.createdAt ? new Date(a.createdAt).toLocaleString() : ""}>
                   {relativeDay(a.createdAt)}
+                  {isQuiet(a) && " "}
                   {isQuiet(a) && <Hourglass size={11} className={p.quietIcon} role="img" aria-label={`No update in ${QUIET_DAYS}+ days`} />}
                 </td>
                 <td className={cx(p.hideMd, p.cellMuted)}>{next !== null ? shortDate(next) : ""}</td>
@@ -362,6 +363,14 @@ export default function Applications() {
   // Search and status chips last for this tab, so they survive opening a card and coming back.
   const [query, setQuery] = useLocalStorage("forge:career:query", "", sessionStorage);
   const [statuses, setStatuses] = useLocalStorage<AppStatus[]>("forge:career:statuses", [], sessionStorage);
+  const [quietOnly, setQuietOnly] = useLocalStorage("forge:career:quiet", false, sessionStorage);
+  // Today's "follow up" link opens the board with this filter on.
+  const [params, setParams] = useSearchParams();
+  useEffect(() => {
+    if (!params.has("quiet")) return;
+    setQuietOnly(true);
+    setParams({}, { replace: true });
+  }, [params, setParams, setQuietOnly]);
   const [view, setView] = useLocalStorage<View>("forge:career:view", "board");
   const [sort, setSort] = useLocalStorage<SortKey>("forge:career:sort", "newest");
   const [addedWithin, setAddedWithin] = useLocalStorage<AddedWithin>("forge:career:added", "any");
@@ -388,6 +397,7 @@ export default function Applications() {
   );
 
   const stats = useMemo(() => pipelineStats(state.applications), [state.applications]);
+  const quietCount = useMemo(() => state.applications.filter(a => isQuiet(a)).length, [state.applications]);
   const counts = useMemo(() => {
     const c: Partial<Record<AppStatus, number>> = {};
     for (const a of state.applications) c[a.status] = (c[a.status] ?? 0) + 1;
@@ -395,8 +405,8 @@ export default function Applications() {
   }, [state.applications]);
 
   const visible = useMemo(
-    () => sortApps(filterApps(state.applications, { query, statuses, addedWithin, hideClosed }), sort),
-    [state.applications, query, statuses, addedWithin, hideClosed, sort],
+    () => sortApps(filterApps(state.applications, { query, statuses, addedWithin, hideClosed, quietOnly }), sort),
+    [state.applications, query, statuses, addedWithin, hideClosed, quietOnly, sort],
   );
 
   const boardColumns = STATUSES.filter(s => {
@@ -405,8 +415,8 @@ export default function Applications() {
     return true;
   });
 
-  const filtersOn = !!query || statuses.length > 0 || addedWithin !== "any" || hideClosed;
-  const clearAll = () => { setQuery(""); setStatuses([]); setAddedWithin("any"); setHideClosed(false); };
+  const filtersOn = !!query || statuses.length > 0 || addedWithin !== "any" || hideClosed || quietOnly;
+  const clearAll = () => { setQuery(""); setStatuses([]); setAddedWithin("any"); setHideClosed(false); setQuietOnly(false); };
   const toggleStatus = (k: AppStatus) => setStatuses(list => list.includes(k) ? list.filter(x => x !== k) : [...list, k]);
   const open = (a: Application) => navigate(`/career/${a.id}`);
   const setStatus = (id: string, status: AppStatus) => dispatch({ type: "UPDATE_APPLICATION_STATUS", id, status });
@@ -506,6 +516,14 @@ export default function Applications() {
             </button>
           );
         })}
+        {(quietCount > 0 || quietOnly) && (
+          <button className={cx(p.statusChip, quietOnly && p.statusChipOn)} onClick={() => setQuietOnly(!quietOnly)} aria-pressed={quietOnly}
+                  title={`Applied or referred, with no status change in ${QUIET_DAYS}+ days`}>
+            <Hourglass size={12} className={p.quietIcon} />
+            No update in 3+ weeks
+            <span className={p.count}>{quietCount}</span>
+          </button>
+        )}
         {filtersOn && (
           <span className={p.resultNote}>
             Showing {visible.length} of {state.applications.length}

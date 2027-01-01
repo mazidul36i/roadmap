@@ -109,6 +109,10 @@ describe("isQuiet", () => {
   it("uses the last status change when there is one", () => {
     expect(isQuiet(app({ status: "applied", statusChangedAt: "2027-01-25T10:00:00" }), later)).toBe(false);
   });
+  it("filters the board to quiet entries", () => {
+    const list = [app({ id: "q", status: "applied" }), app({ id: "n", status: "applied", statusChangedAt: "2027-01-30T10:00:00" })];
+    expect(filterApps(list, { query: "", statuses: [], addedWithin: "any", hideClosed: false, quietOnly: true }, later).map(a => a.id)).toEqual(["q"]);
+  });
   it("ignores other stages", () => {
     expect(isQuiet(app({ status: "technical-round" }), later)).toBe(false);
     expect(isQuiet(app({ status: "rejected" }), later)).toBe(false);

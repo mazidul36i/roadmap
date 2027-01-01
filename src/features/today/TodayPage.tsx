@@ -21,6 +21,7 @@ import { campaignProgress, currentSprint, dueCardCount } from "@lib/selectors";
 import { describeAward } from "@lib/gamify";
 import { diffDays, formatRelative, localDateKey } from "@lib/dates";
 import { APP_STATUS_LABEL } from "@content/taxonomy";
+import { isQuiet } from "@lib/pipeline";
 import { HeroCard } from "./HeroCard";
 import { QuestsCard } from "./QuestsCard";
 import { CoachCard } from "./CoachCard";
@@ -90,6 +91,7 @@ function ComingUpCard() {
     [state.applications, today],
   );
   const active = state.applications.filter(a => !["offer", "rejected", "withdrawn", "wishlist"].includes(a.status)).length;
+  const quiet = state.applications.filter(a => isQuiet(a)).length;
   const target = state.profile.targetDate;
 
   return (
@@ -124,6 +126,12 @@ function ComingUpCard() {
         <p className={s.muted}>
           No interviews scheduled.{" "}
           {active ? `${active} application${active > 1 ? "s" : ""} in flight.` : <Link to="/career">Start your pipeline</Link>}
+        </p>
+      )}
+      {quiet > 0 && (
+        <p className={cx(s.muted, s.quietNote)}>
+          {quiet} {quiet === 1 ? "application has" : "applications have"} had no update in 3+ weeks.{" "}
+          <Link to="/career?quiet=1">Follow up or close</Link>
         </p>
       )}
     </Card>

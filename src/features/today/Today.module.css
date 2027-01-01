@@ -287,6 +287,10 @@
   font-size: var(--fs-sm);
 }
 
+.quietNote {
+  margin-top: var(--space-3);
+}
+
 /* ── Task list (up next) ───────────────────────────────────── */
 .taskList {
   display: flex;

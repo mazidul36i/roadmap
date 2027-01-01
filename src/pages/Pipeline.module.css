@@ -327,7 +327,7 @@
 }
 
 .quietIcon {
-  margin-left: 6px;
+  flex-shrink: 0;
   vertical-align: -1px;
   color: var(--warning);
 }
