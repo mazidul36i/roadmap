@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom"
 import { ArrowLeft, ExternalLink, Plus, Save, Trash2, X } from "lucide-react";
 import { uid, useApp } from "@context/AppContext";
 import { useConfirm } from "@context/ConfirmationContext";
+import { useToast } from "@context/ToastContext";
 import { APP_STATUSES, APP_STATUS_LABEL, RESOURCE_CATEGORIES, RESOURCE_TYPES } from "@content/taxonomy";
 import { LinkedNotes } from "@features/library/LinkedNotes";
 import { formatShort, localDateKey } from "@lib/dates";
@@ -61,7 +62,8 @@ function DetailShell({
   onDelete,
   canSave = true,
   dirty = false,
-  saveLabel = "Save"
+  saveLabel = "Save",
+  extraAction
 }: {
   title: string;
   subtitle?: string;
@@ -72,6 +74,7 @@ function DetailShell({
   canSave?: boolean;
   dirty?: boolean;
   saveLabel?: string;
+  extraAction?: ReactNode;
 }) {
   const navigate = useNavigate();
   const { confirm } = useConfirm();
@@ -106,6 +109,7 @@ function DetailShell({
               <Trash2 size={14} /> Delete
             </button>
           )}
+          {extraAction}
           <button className="btn btn-primary" disabled={!canSave} onClick={onSave} title="Ctrl+S">
             <Save size={14} /> {saveLabel}
           </button>
@@ -212,11 +216,19 @@ export function ApplicationDetail() {
   const isNew = id === "new";
   const { state, dispatch } = useApp();
   const { confirm } = useConfirm();
+  const { toast } = useToast();
   const navigate = useNavigate();
   const existing = !isNew ? state.applications.find(a => a.id === id) : null;
   const statusParam = params.get("status") as AppStatus | null;
   const initialStatus = statusParam && statusParam in APP_STATUS_LABEL ? statusParam : "wishlist";
-  const [form, setForm] = useState<Application>(() => ({ ...emptyApp(initialStatus), ...(existing || {}), id: existing?.id || "", createdAt: existing?.createdAt || "" }));
+  const [form, setForm] = useState<Application>(() => ({
+    ...emptyApp(initialStatus),
+    company: params.get("company") ?? "",
+    location: params.get("location") ?? "",
+    ...(existing || {}),
+    id: existing?.id || "",
+    createdAt: existing?.createdAt || "",
+  }));
   const [dateForm, setDateForm] = useState({ date: "", type: "Technical", notes: "" });
   const dirty = useDirty({ ...form, linkedNoteIds: undefined }) || !!dateForm.date;
   if (!isNew && !existing) return <NotFound label="Application" backTo="/career" />;
@@ -236,7 +248,7 @@ export function ApplicationDetail() {
   const today = localDateKey();
   const dates = [...form.dates].sort((a, b) => a.date.localeCompare(b.date));
 
-  const save = () => {
+  const save = (another = false) => {
     if (!form.company.trim()) return;
     const now = new Date().toISOString();
     // Keep what was typed if it isn't a valid link, so nothing is lost. A date
@@ -245,7 +257,12 @@ export function ApplicationDetail() {
     if (isNew) {
       const app = { ...cleaned, id: uid(), createdAt: now };
       dispatch({ type: "ADD_APPLICATION", app });
-      navigate(`/career/${app.id}`, { replace: true });
+      if (another) {
+        // Logging several roles at one company: start the next one with the same company, status and location.
+        toast(`Added ${app.company}${app.role ? `, ${app.role}` : ""}`, "success");
+        const next = new URLSearchParams({ company: app.company, status: app.status, location: app.location });
+        navigate(`/career/new?${next}`, { replace: true });
+      } else navigate(`/career/${app.id}`, { replace: true });
     } else {
       dispatch({ type: "UPDATE_APPLICATION", app: { ...cleaned, createdAt: form.createdAt || now } });
       navigate("/career");
@@ -259,12 +276,12 @@ export function ApplicationDetail() {
   const subtitle = isNew ? undefined : [form.role, form.createdAt && `added ${relativeDay(form.createdAt)}`].filter(Boolean).join(" · ");
 
   return (
-    <DetailShell title={isNew ? "New application" : form.company || "Application"} subtitle={subtitle} backTo="/career" onSave={save} canSave={!!form.company.trim()} dirty={dirty} saveLabel={isNew ? "Create" : "Save"} onDelete={!isNew ? () => confirm({ title: "Delete application?", message: `${form.company}${form.role ? `, ${form.role}` : ""} will be removed from your pipeline.`, type: "danger", confirmText: "Delete", onConfirm: () => { dispatch({ type: "DELETE_APPLICATION", id: form.id }); navigate("/career"); } }) : undefined}>
+    <DetailShell title={isNew ? "New application" : form.company || "Application"} subtitle={subtitle} backTo="/career" onSave={() => save()} canSave={!!form.company.trim()} dirty={dirty} saveLabel={isNew ? "Create" : "Save"} extraAction={isNew && <button className="btn btn-secondary" disabled={!form.company.trim()} onClick={() => save(true)} title="Create this one and start another at the same company"><Plus size={14} /> Add another</button>} onDelete={!isNew ? () => confirm({ title: "Delete application?", message: `${form.company}${form.role ? `, ${form.role}` : ""} will be removed from your pipeline.`, type: "danger", confirmText: "Delete", onConfirm: () => { dispatch({ type: "DELETE_APPLICATION", id: form.id }); navigate("/career"); } }) : undefined}>
       <div className="detail-grid">
         <div className="card detail-section">
           <div className="grid-2" style={{ gap: 12 }}>
-            <Field label="Company"><input className="form-input" value={form.company} onChange={e => set("company", e.target.value)} autoFocus={isNew} /></Field>
-            <Field label="Role"><input className="form-input" value={form.role} onChange={e => set("role", e.target.value)} /></Field>
+            <Field label="Company"><input className="form-input" value={form.company} onChange={e => set("company", e.target.value)} autoFocus={isNew && !params.has("company")} /></Field>
+            <Field label="Role"><input className="form-input" value={form.role} onChange={e => set("role", e.target.value)} autoFocus={isNew && params.has("company")} /></Field>
           </div>
           {sameCompany.length > 0 && (
             <div className="detail-related">

@@ -37,7 +37,9 @@ const ResourceDetail = page(details, "ResourceDetail");
 /** Remounts a detail page when its :id changes, so /x/new → /x/<id> starts fresh. */
 function Keyed({ page: Page }: { page: ElementType }) {
   const { id } = useParams();
-  return <Page key={id} />;
+  const { key } = useLocation();
+  // Each visit to a "new" page starts from a blank form.
+  return <Page key={id === "new" ? `new:${key}` : id} />;
 }
 
 /** Redirects an old URL to its new home, carrying :params, ?query and #hash. */
