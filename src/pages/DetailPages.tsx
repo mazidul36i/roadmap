@@ -50,6 +50,7 @@ const APP_STATUSES: { key: AppStatus; label: string }[] = [
   { key: "system-design-round", label: "System Design Round" },
   { key: "offer", label: "Offer" },
   { key: "rejected", label: "Rejected" },
+  { key: "withdrawn", label: "Withdrawn" },
 ];
 const MOCK_TYPES: MockType[] = ["DSA", "System Design", "Resume/Story"];
 const RESOURCE_CATEGORIES = ["dsa", "system-design", "behavioral", "frontend", "backend", "general"] as const;

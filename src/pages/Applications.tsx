@@ -39,6 +39,7 @@ const STATUSES: { key: AppStatus; label: string; color: string }[] = [
   { key: "system-design-round", label: "SD Round", color: "var(--warning)" },
   { key: "offer", label: "Offer 🎉", color: "var(--success)" },
   { key: "rejected", label: "Rejected", color: "var(--danger)" },
+  { key: "withdrawn", label: "Withdrawn", color: "var(--text-muted)" },
 ];
 
 const emptyApp = (): Omit<Application, "id" | "createdAt"> => ({
