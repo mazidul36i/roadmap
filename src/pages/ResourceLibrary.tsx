@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import { useApp } from "@context/AppContext";
 import { useConfirm } from "@context/ConfirmationContext";
+import { useToast } from "@context/ToastContext";
 import type { Resource, ResourceType } from "@app-types/index";
 import { useNavigate } from "react-router-dom";
 
@@ -45,6 +46,7 @@ export default function ResourceLibrary() {
   const { state, dispatch } = useApp();
   const { confirm } = useConfirm();
   const navigate = useNavigate();
+  const { toast } = useToast();
   const [search, setSearch] = useState("");
   const [filterCategory, setFilterCategory] = useState<string | "all">("all");
   const [filterType, setFilterType] = useState<string | "all">("all");
@@ -91,13 +93,15 @@ export default function ResourceLibrary() {
             >
               {r.isPinned ? <PinOff size={14} /> : <Pin size={14} />}
             </button>
-            <button className="btn btn-ghost btn-icon" onClick={(e) => { e.stopPropagation(); navigate(`/resources/${r.id}`); }}><Edit3 size={14} /></button>
+            <button className="btn btn-ghost btn-icon" title="Edit" aria-label="Edit" onClick={(e) => { e.stopPropagation(); navigate(`/resources/${r.id}`); }}><Edit3 size={14} /></button>
             <button 
               className="btn btn-ghost btn-icon" 
               onClick={(e) => {
                 e.stopPropagation();
-                navigator.clipboard.writeText(r.url);
-                alert("Link copied to clipboard!");
+                navigator.clipboard.writeText(r.url).then(
+                  () => toast("Link copied", "success"),
+                  () => toast("Couldn't copy the link", "error"),
+                );
               }}
               title="Copy Link"
             >

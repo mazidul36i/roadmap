@@ -4,6 +4,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { Link } from "react-router-dom";
 import { uid, useApp } from "@context/AppContext";
 import { useConfirm } from "@context/ConfirmationContext";
+import { useToast } from "@context/ToastContext";
 import type { DSADifficulty, DSAPlatform, DSAProblem } from "@app-types/index";
 import { DSA_PATTERNS, type DSACategory, type SubPattern, type Technique } from "@data/dsaPatterns";
 
@@ -29,6 +30,7 @@ function AddProblemModal({
   onClose: () => void;
 }) {
   const { dispatch } = useApp();
+  const { toast } = useToast();
   const [form, setForm] = useState<Omit<DSAProblem, "id">>(() => ({
     ...emptyForm(),
     pattern: techniqueLabel,
@@ -38,7 +40,7 @@ function AddProblemModal({
 
   const fetchLeetCode = async () => {
     if (!form.url.includes("leetcode.com/problems/")) {
-      alert("Please enter a valid LeetCode problem URL first");
+      toast("Paste a LeetCode problem link first", "error");
       return;
     }
     setIsFetching(true);
@@ -66,10 +68,10 @@ function AddProblemModal({
           if (mapped.length) set("topics", Array.from(new Set(mapped)));
         }
       } else {
-        alert("Could not find problem details for this URL");
+        toast("Couldn't find that problem on LeetCode", "error");
       }
     } catch {
-      alert("Failed to fetch details. The API might be down.");
+      toast("Couldn't load the problem details. Try again in a moment.", "error");
     } finally {
       setIsFetching(false);
     }

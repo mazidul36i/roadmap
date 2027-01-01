@@ -3,7 +3,7 @@
   position: fixed;
   z-index: var(--z-toast);
   right: var(--space-6);
-  bottom: var(--space-6);
+  bottom: calc(var(--space-6) + var(--session-bar-space, 0px));
   display: flex;
   flex-direction: column;
   align-items: flex-end;
