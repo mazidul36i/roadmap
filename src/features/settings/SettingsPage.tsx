@@ -27,6 +27,7 @@ import { formatRelative, localDateKey } from "@lib/dates";
 import { initials } from "@lib/selectors";
 import type { ThemePreference, TrackId } from "@app-types/index";
 import s from "./SettingsPage.module.css";
+import { downloadText } from "@lib/csv";
 
 const SECTIONS = [
   { id: "profile", label: "Profile & campaign", icon: UserRound },
@@ -64,14 +65,9 @@ export default function SettingsPage() {
   };
 
   const exportData = () => {
-    const blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `forge-backup-${localDateKey()}.json`;
-    a.click();
-    URL.revokeObjectURL(url);
-    toast("Backup downloaded", "success", { detail: a.download });
+    const name = `forge-backup-${localDateKey()}.json`;
+    downloadText(JSON.stringify(state, null, 2), name, "application/json");
+    toast("Backup downloaded", "success", { detail: name });
   };
 
   const importData = async (file: File) => {

@@ -1,5 +1,5 @@
 import { useState, useMemo, useEffect, useRef } from "react";
-import { Plus, Search, X, GripVertical, ExternalLink, MapPin, Clock, UserRound, CalendarDays, Hourglass, LayoutGrid, List, Building2, ArrowUpDown, Briefcase } from "lucide-react";
+import { Plus, Search, X, GripVertical, ExternalLink, MapPin, Clock, UserRound, CalendarDays, Hourglass, LayoutGrid, List, Building2, ArrowUpDown, Briefcase, Download } from "lucide-react";
 import {
   DndContext,
   DragOverlay,
@@ -21,6 +21,8 @@ import { useApp } from "@context/AppContext";
 import type { Application, AppStatus } from "@app-types/index";
 import { APP_STATUSES } from "@content/taxonomy";
 import { trackerUrlFor } from "@lib/tracker";
+import { downloadText, toCsv } from "@lib/csv";
+import { localDateKey } from "@lib/dates";
 import { useLocalStorage } from "@lib/hooks/useLocalStorage";
 import {
   CLOSED_STATUSES, QUIET_DAYS, filterApps, groupByCompany, isQuiet, nextInterview, pipelineStats, relativeDay, shortDate, sortApps,
@@ -416,6 +418,14 @@ export default function Applications() {
     return true;
   });
 
+  const exportCsv = () => {
+    const head = ["Company", "Role", "Location", "Comp", "Status", "Referral", "Added", "Status changed", "Tracker link", "Notes"];
+    const rows = visible.map(a => [
+      a.company, a.role, a.location, a.comp, statusInfo(a.status).label, a.referral,
+      a.createdAt?.slice(0, 10), a.statusChangedAt?.slice(0, 10), trackerUrlFor(a), a.notes,
+    ]);
+    downloadText(toCsv([head, ...rows]), `applications-${localDateKey()}.csv`);
+  };
   const filtersOn = !!query || statuses.length > 0 || addedWithin !== "any" || hideClosed || quietOnly;
   const clearAll = () => { setQuery(""); setStatuses([]); setAddedWithin("any"); setHideClosed(false); setQuietOnly(false); };
   const toggleStatus = (k: AppStatus) => setStatuses(list => list.includes(k) ? list.filter(x => x !== k) : [...list, k]);
@@ -455,9 +465,16 @@ export default function Applications() {
           <Stat label="Offers" value={stats.offers} tone="var(--success)" />
           {stats.responseRate !== null && <Stat label="Response rate" value={`${stats.responseRate}%`} />}
         </div>
-        <button className="btn btn-primary" onClick={() => navigate("/career/new")}>
-          <Plus size={14} /> Add application
-        </button>
+        <div className={p.headerActions}>
+          {visible.length > 0 && (
+            <button className="btn btn-secondary" onClick={exportCsv} title={filtersOn ? "Export the applications shown" : "Export all applications"}>
+              <Download size={14} /> Export CSV
+            </button>
+          )}
+          <button className="btn btn-primary" onClick={() => navigate("/career/new")}>
+            <Plus size={14} /> Add application
+          </button>
+        </div>
       </div>
 
       {/* Toolbar */}
