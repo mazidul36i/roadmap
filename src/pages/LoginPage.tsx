@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { createUserWithEmailAndPassword, signInWithEmailAndPassword, updateProfile } from "firebase/auth";
+import { createUserWithEmailAndPassword, sendPasswordResetEmail, signInWithEmailAndPassword, updateProfile } from "firebase/auth";
 import { auth } from "@lib/firebase";
 import { BrandMark } from "@app/BrandMark";
 
@@ -21,11 +21,13 @@ export default function LoginPage() {
   const [password, setPassword] = useState("");
   const [name, setName] = useState("");
   const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
   const [loading, setLoading] = useState(false);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError("");
+    setNotice("");
     setLoading(true);
     try {
       if (isLogin) {
@@ -41,6 +43,23 @@ export default function LoginPage() {
     }
   };
 
+  const resetPassword = async () => {
+    setError("");
+    setNotice("");
+    if (!email.trim()) {
+      setError("Enter your email above, then choose Forgot password.");
+      return;
+    }
+    try {
+      await sendPasswordResetEmail(auth, email.trim());
+      // Same words whether or not the account exists, so the form doesn't reveal who has one.
+      setNotice(`If an account uses ${email.trim()}, a reset link is on its way. Check your inbox.`);
+    } catch (err: any) {
+      if (err?.code === "auth/user-not-found") setNotice(`If an account uses ${email.trim()}, a reset link is on its way. Check your inbox.`);
+      else setError(AUTH_ERRORS[err?.code] ?? "Couldn't send the reset email. Try again.");
+    }
+  };
+
   return (
     <div className="login-page">
       <div className="login-container">
@@ -52,6 +71,7 @@ export default function LoginPage() {
 
         <form onSubmit={handleSubmit} className="login-form">
           {error && <div className="login-error" role="alert">{error}</div>}
+          {notice && <div className="login-notice" role="status">{notice}</div>}
 
           {!isLogin && (
             <div className="form-group">
@@ -84,12 +104,18 @@ export default function LoginPage() {
         </form>
 
         <div className="login-footer">
+          {isLogin && (
+            <button type="button" className="toggle-auth" onClick={resetPassword}>
+              Forgot password?
+            </button>
+          )}
           <button
             type="button"
             className="toggle-auth"
             onClick={() => {
               setIsLogin(!isLogin);
               setError("");
+              setNotice("");
             }}
           >
             {isLogin ? "New here? Create an account" : "Have an account? Sign in"}

@@ -1454,7 +1454,18 @@ tbody td {
 
 .login-footer {
   margin-top: 20px;
-  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.login-notice {
+  background: var(--success-dim);
+  color: var(--success);
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  font-size: 0.85rem;
 }
 
 .toggle-auth {
