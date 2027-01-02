@@ -245,6 +245,8 @@ export function ApplicationDetail() {
   const notesLink = trackerTyped ? "" : trackerUrlFromNotes(form.notes);
   const key = companyKey(form.company);
   const sameCompany = key ? state.applications.filter(a => a.id !== form.id && companyKey(a.company) === key) : [];
+  const roleKey = form.role.trim().toLowerCase().replace(/\s+/g, " ");
+  const sameRole = isNew && roleKey ? sameCompany.find(a => a.role.trim().toLowerCase().replace(/\s+/g, " ") === roleKey) : undefined;
   const today = localDateKey();
   const dates = [...form.dates].sort((a, b) => a.date.localeCompare(b.date));
 
@@ -289,6 +291,12 @@ export function ApplicationDetail() {
             <Field label="Company"><input className="form-input" value={form.company} onChange={e => set("company", e.target.value)} autoFocus={isNew && !params.has("company")} /></Field>
             <Field label="Role"><input className="form-input" value={form.role} onChange={e => set("role", e.target.value)} autoFocus={isNew && params.has("company")} /></Field>
           </div>
+          {sameRole && (
+            <p className="detail-dup" role="status">
+              You already have this role here, added {relativeDay(sameRole.createdAt)} ({APP_STATUS_LABEL[sameRole.status]}).{" "}
+              <Link to={`/career/${sameRole.id}`}>Open it</Link>, or save this one if it's a separate application.
+            </p>
+          )}
           {sameCompany.length > 0 && (
             <div className="detail-related">
               <span className="text-muted">Also at {form.company.trim()}:</span>

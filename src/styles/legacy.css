@@ -2506,6 +2506,20 @@ tbody td {
   margin: -4px 0 14px;
 }
 
+.detail-dup {
+  font-size: 0.8rem;
+  color: var(--warning);
+  background: var(--warning-soft);
+  border-radius: var(--radius-sm);
+  padding: 8px 10px;
+  margin: -4px 0 10px;
+}
+
+.detail-dup a {
+  color: inherit;
+  text-decoration: underline;
+}
+
 .detail-related a {
   color: var(--accent-light);
 }
