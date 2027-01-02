@@ -22,6 +22,7 @@ export default function LoginPage() {
   const [name, setName] = useState("");
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -89,13 +90,16 @@ export default function LoginPage() {
             <label htmlFor="login-password">Password</label>
             <input
               id="login-password"
-              type="password"
+              type={showPassword ? "text" : "password"}
               autoComplete={isLogin ? "current-password" : "new-password"}
               minLength={6}
               value={password}
               onChange={e => setPassword(e.target.value)}
               required
             />
+            <label className="login-show">
+              <input type="checkbox" checked={showPassword} onChange={e => setShowPassword(e.target.checked)} /> Show password
+            </label>
           </div>
 
           <button type="submit" disabled={loading} className="login-button">
