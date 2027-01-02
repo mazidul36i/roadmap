@@ -205,7 +205,10 @@ function Game({ def }: { def: GameDef }) {
   useEffect(() => {
     if (phase !== "playing") return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.target instanceof HTMLInputElement) return;
+      const t = e.target as HTMLElement;
+      if (e.ctrlKey || e.metaKey || e.altKey || t.closest("input, textarea, select, [contenteditable='true']")) return;
+      // A focused button already handles Enter and Space itself.
+      if (t instanceof HTMLButtonElement && !t.disabled && (e.key === "Enter" || e.key === " ")) return;
       if (feedback && (e.key === "Enter" || e.key === " ")) {
         e.preventDefault();
         next();
@@ -249,7 +252,7 @@ function Game({ def }: { def: GameDef }) {
     return (
       <div className={s.gamePage} style={accent}>
         <BackLink />
-        <Card padding="roomy" blueprint glow accent={def.color} className={s.intro}>
+        <Card padding="roomy" accent={def.color} className={s.intro}>
           <span className={s.bigIcon}>
             <Icon size={36} aria-hidden />
           </span>
@@ -309,7 +312,7 @@ function Game({ def }: { def: GameDef }) {
     return (
       <div className={s.gamePage} style={accent}>
         <BackLink />
-        <Card padding="roomy" blueprint glow accent={def.color} className={s.over}>
+        <Card padding="roomy" accent={def.color} className={s.over}>
           <div className="u-eyebrow">{def.title}</div>
           <div className={s.finalScore}>{score}</div>
           {result?.best && (

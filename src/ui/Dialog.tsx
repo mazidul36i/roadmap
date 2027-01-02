@@ -25,17 +25,11 @@ export function Dialog({ open, onOpenChange, title, description, hideTitle, size
     <RDialog.Root open={open} onOpenChange={onOpenChange}>
       <RDialog.Portal>
         <RDialog.Overlay className={s.backdrop} />
-        <RDialog.Content className={cx(s.dialog, s[size], className)}>
+        <RDialog.Content className={cx(s.dialog, s[size], className)} {...(description ? {} : { "aria-describedby": undefined })}>
           <div className={s.dialogHeader}>
             <div>
               {hideTitle ? <VisuallyHidden.Root>{titleNode}</VisuallyHidden.Root> : titleNode}
-              {description ? (
-                <RDialog.Description className={s.dialogDescription}>{description}</RDialog.Description>
-              ) : (
-                <VisuallyHidden.Root>
-                  <RDialog.Description>{typeof title === "string" ? title : "Dialog"}</RDialog.Description>
-                </VisuallyHidden.Root>
-              )}
+              {description && <RDialog.Description className={s.dialogDescription}>{description}</RDialog.Description>}
             </div>
             <RDialog.Close asChild>
               <IconButton label="Close" icon={<X size={18} />} tooltip={false} />
@@ -73,17 +67,12 @@ export function Sheet({ open, onOpenChange, title, description, side = "right", 
           className={cx(s.sheet, side === "left" && s.left)}
           style={width ? ({ "--sheet-w": `${width}px` } as CSSProperties) : undefined}
           onInteractOutside={modal ? undefined : e => e.preventDefault()}
+          {...(description ? {} : { "aria-describedby": undefined })}
         >
           <div className={s.dialogHeader}>
             <div>
               <RDialog.Title className={s.dialogTitle}>{title}</RDialog.Title>
-              {description ? (
-                <RDialog.Description className={s.dialogDescription}>{description}</RDialog.Description>
-              ) : (
-                <VisuallyHidden.Root>
-                  <RDialog.Description>{typeof title === "string" ? title : "Panel"}</RDialog.Description>
-                </VisuallyHidden.Root>
-              )}
+              {description && <RDialog.Description className={s.dialogDescription}>{description}</RDialog.Description>}
             </div>
             <div style={{ display: "flex", gap: 4 }}>
               {headerExtra}

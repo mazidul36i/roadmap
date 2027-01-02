@@ -134,7 +134,7 @@ export default function QuestionBank() {
       </Card>
 
       {drill && (
-        <Card padding="roomy" accent="var(--track-behavioral)" glow className={s.drill} aria-live="polite">
+        <Card padding="roomy" accent="var(--track-behavioral)" className={s.drill} aria-live="polite">
           <div className="u-eyebrow">Practice question</div>
           <p className={s.drillQ}>“{drill.text}”</p>
           <div className={s.qMeta}>

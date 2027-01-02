@@ -236,8 +236,11 @@ export default function MockRoom() {
 
   const end = async () => {
     if (!live) return;
-    controller.current?.abort();
-    setPending(null);
+    // Stop a reply that's still streaming only once they've confirmed.
+    const stopReply = () => {
+      controller.current?.abort();
+      setPending(null);
+    };
     const finished = live.messages.some(m => m.role === "assistant" && m.content.includes(END_MARKER));
     if (live.messages.filter(m => m.role === "user").length === 0) {
       if (
@@ -248,6 +251,7 @@ export default function MockRoom() {
           type: "warning",
         })
       ) {
+        stopReply();
         saveLive(null);
         setLive(null);
         setPhase("setup");
@@ -263,6 +267,7 @@ export default function MockRoom() {
       }))
     )
       return;
+    stopReply();
     void score(live);
   };
 
@@ -290,7 +295,7 @@ export default function MockRoom() {
         </header>
 
         {resumable && (
-          <Card accent="var(--brand)" glow className={s.resume}>
+          <Card accent="var(--brand)" className={s.resume}>
             <div>
               <strong>Interview in progress</strong>
               <div className="u-sm u-muted">
@@ -426,7 +431,7 @@ export default function MockRoom() {
   if (phase === "scoring") {
     return (
       <div className={s.page}>
-        <Card padding="roomy" blueprint className={s.scoring} aria-live="polite">
+        <Card padding="roomy" className={s.scoring} aria-live="polite">
           {scoreError ? (
             <>
               <h1 className={s.h1}>Couldn't score the interview</h1>
@@ -444,7 +449,7 @@ export default function MockRoom() {
           ) : (
             <>
               <Loader2 size={32} className={s.spin} aria-hidden />
-              <h1 className={s.h1}>The panel is deliberating…</h1>
+              <h1 className={s.h1}>Scoring your interview…</h1>
               <p className="u-muted">Scoring your answers against the rubric. This takes about 20 seconds.</p>
             </>
           )}

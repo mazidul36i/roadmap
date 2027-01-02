@@ -1,4 +1,4 @@
-import { useRef, useState, type CSSProperties } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import {
   BrainCircuit,
   CalendarRange,
@@ -18,13 +18,16 @@ import { useAuth } from "@context/AuthContext";
 import { useTheme } from "@context/ThemeContext";
 import { useToast } from "@context/ToastContext";
 import { useConfirm } from "@context/ConfirmationContext";
+import { useSignOut } from "@app/useSignOut";
 import { Button, Card, CardHeader, Chip, Field, Input, PageHeader, ProgressBar, Segmented, Select, Switch } from "@ui/index";
 import { TRACKS } from "@content/taxonomy";
 import { DOC_WARN_BYTES, migrate } from "@lib/migrate";
+import { onAiUsage } from "@lib/ai";
 import { formatRelative, localDateKey } from "@lib/dates";
 import { initials } from "@lib/selectors";
 import type { ThemePreference, TrackId } from "@app-types/index";
 import s from "./SettingsPage.module.css";
+import { downloadText } from "@lib/csv";
 
 const SECTIONS = [
   { id: "profile", label: "Profile & campaign", icon: UserRound },
@@ -39,12 +42,14 @@ const DOC_LIMIT = 1024 * 1024;
 
 export default function SettingsPage() {
   const { state, dispatch, docBytes } = useApp();
-  const { user, logout } = useAuth();
+  const { user } = useAuth();
   const { preference, setPreference } = useTheme();
   const { toast } = useToast();
   const { confirm } = useConfirm();
   const fileRef = useRef<HTMLInputElement>(null);
   const [leetcode, setLeetcode] = useState(state.leetcodeUsername ?? "");
+  const [aiUsage, setAiUsage] = useState<{ costUsd: number; capUsd: number } | null>(null);
+  useEffect(() => onAiUsage(setAiUsage), []);
   const { profile } = state;
 
   const toggleTrack = (id: TrackId) => {
@@ -60,14 +65,9 @@ export default function SettingsPage() {
   };
 
   const exportData = () => {
-    const blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `forge-backup-${localDateKey()}.json`;
-    a.click();
-    URL.revokeObjectURL(url);
-    toast("Backup downloaded", "success", { detail: a.download });
+    const name = `forge-backup-${localDateKey()}.json`;
+    downloadText(JSON.stringify(state, null, 2), name, "application/json");
+    toast("Backup downloaded", "success", { detail: name });
   };
 
   const importData = async (file: File) => {
@@ -94,14 +94,7 @@ export default function SettingsPage() {
     toast("Backup imported", "success");
   };
 
-  const signOut = async () => {
-    const ok = await confirm({
-      title: "Sign out?",
-      message: "Your progress is saved to the cloud. You can sign back in any time.",
-      confirmText: "Sign out",
-    });
-    if (ok) await logout();
-  };
+  const signOut = useSignOut();
 
   return (
     <>
@@ -220,6 +213,15 @@ export default function SettingsPage() {
                 toast(enabled ? "AI co-pilot on" : "AI co-pilot off", "info");
               }}
             />
+            {state.aiEnabled && aiUsage && (
+              <ProgressBar
+                label="AI spend today"
+                value={aiUsage.costUsd}
+                max={aiUsage.capUsd}
+                valueLabel={`$${aiUsage.costUsd.toFixed(2)} of $${aiUsage.capUsd.toFixed(2)}, resets at midnight UTC`}
+                color={aiUsage.costUsd > aiUsage.capUsd * 0.8 ? "var(--warning)" : undefined}
+              />
+            )}
           </Card>
 
           <Card as="section" id="integrations" className={s.section}>

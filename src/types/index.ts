@@ -170,6 +170,8 @@ export interface Application {
   trackerUrl?: string;
   dates: InterviewDate[];
   createdAt: string;
+  /** When the status last changed. Older entries don't have it; use createdAt. */
+  statusChangedAt?: string;
   linkedNoteIds?: string[];
 }
 

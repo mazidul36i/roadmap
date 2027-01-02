@@ -76,7 +76,7 @@ export default function ProfilePage() {
 
   return (
     <>
-      <Card padding="roomy" blueprint>
+      <Card padding="roomy">
         <div className={s.header}>
           <div className={s.badge} aria-hidden>
             {level.level}

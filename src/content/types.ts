@@ -1,7 +1,7 @@
 // Shape of built-in learning content. Lessons are plain data so they can be
 // lazy-loaded per track, unit-tested, and rendered by one generic renderer.
 
-import type { DSADifficulty, TrackId } from "@app-types/index";
+import type { DSADifficulty } from "@app-types/index";
 
 export type VisualizerId =
   | "two-pointers"
@@ -65,7 +65,3 @@ export interface LessonBody {
   problems?: ProblemRef[];
 }
 
-export interface TrackContent {
-  track: TrackId;
-  lessons: LessonBody[];
-}

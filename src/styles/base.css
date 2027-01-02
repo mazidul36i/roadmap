@@ -81,7 +81,6 @@ code, kbd, pre, samp {
 :focus-visible {
   outline: none;
   box-shadow: var(--focus-ring);
-  border-radius: var(--r-sm);
 }
 
 ::selection {

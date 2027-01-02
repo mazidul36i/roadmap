@@ -11,7 +11,7 @@ import s from "./Today.module.css";
 function firstName(name: string | null | undefined, email: string | null | undefined) {
   if (name) return name.split(/\s+/)[0];
   if (email) return email.split("@")[0];
-  return "forger";
+  return "there";
 }
 
 export function HeroCard() {
@@ -27,10 +27,10 @@ export function HeroCard() {
 
   const subline = (() => {
     if (streak.atRisk) return `Your ${streak.current}-day streak is waiting. ${STREAK_MIN_XP} XP keeps it alive.`;
-    if (todayXp >= goal) return "Daily goal smashed. Anything more today is pure interest.";
+    if (todayXp >= goal) return "Daily goal reached. Anything more is a bonus.";
     if (todayXp > 0) return `${goal - todayXp} XP to today's goal. Pick a quest and keep going.`;
-    if (daysLeft !== null && daysLeft >= 0) return `${daysLeft} day${daysLeft === 1 ? "" : "s"} to your target date. Let's make today count.`;
-    return "A focused session today beats a perfect plan tomorrow.";
+    if (daysLeft !== null && daysLeft >= 0) return `${daysLeft} day${daysLeft === 1 ? "" : "s"} to your target date.`;
+    return "Start a session when you're ready.";
   })();
 
   return (

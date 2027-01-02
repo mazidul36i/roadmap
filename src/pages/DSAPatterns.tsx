@@ -1,8 +1,10 @@
-import { useState, useMemo } from "react";
+import { useEffect, useState, useMemo } from "react";
 import { ChevronRight, Search, Plus, X, Loader2, Wand2, ExternalLink } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { Link } from "react-router-dom";
 import { uid, useApp } from "@context/AppContext";
+import { useConfirm } from "@context/ConfirmationContext";
+import { useToast } from "@context/ToastContext";
 import type { DSADifficulty, DSAPlatform, DSAProblem } from "@app-types/index";
 import { DSA_PATTERNS, type DSACategory, type SubPattern, type Technique } from "@data/dsaPatterns";
 
@@ -28,6 +30,7 @@ function AddProblemModal({
   onClose: () => void;
 }) {
   const { dispatch } = useApp();
+  const { toast } = useToast();
   const [form, setForm] = useState<Omit<DSAProblem, "id">>(() => ({
     ...emptyForm(),
     pattern: techniqueLabel,
@@ -37,7 +40,7 @@ function AddProblemModal({
 
   const fetchLeetCode = async () => {
     if (!form.url.includes("leetcode.com/problems/")) {
-      alert("Please enter a valid LeetCode problem URL first");
+      toast("Paste a LeetCode problem link first", "error");
       return;
     }
     setIsFetching(true);
@@ -65,10 +68,10 @@ function AddProblemModal({
           if (mapped.length) set("topics", Array.from(new Set(mapped)));
         }
       } else {
-        alert("Could not find problem details for this URL");
+        toast("Couldn't find that problem on LeetCode", "error");
       }
     } catch {
-      alert("Failed to fetch details. The API might be down.");
+      toast("Couldn't load the problem details. Try again in a moment.", "error");
     } finally {
       setIsFetching(false);
     }
@@ -90,7 +93,7 @@ function AddProblemModal({
               {techniqueLabel}
             </span>
           </h2>
-          <button className="btn btn-ghost btn-icon" onClick={onClose}><X size={16} /></button>
+          <button className="btn btn-ghost btn-icon" onClick={onClose} aria-label="Close"><X size={16} /></button>
         </div>
         <div className="form-group">
           <label className="form-label">Problem URL</label>
@@ -206,7 +209,7 @@ function TechniqueNode({
                   <ExternalLink size={11} />
                 </a>
               )}
-              <Link to={`/dsa/${p.id}`} className="pmap-open-link">Open →</Link>
+              <Link to={`/practice/problems/${p.id}`} className="pmap-open-link">Open →</Link>
               <button
                 className="pmap-delete-btn"
                 onClick={e => { e.stopPropagation(); onDeleteProblem(p.id); }}
@@ -278,7 +281,7 @@ function CategoryNode({
   defaultExpanded: boolean;
 }) {
   const [expanded, setExpanded] = useState(defaultExpanded);
-  useMemo(() => { setExpanded(defaultExpanded); }, [defaultExpanded]);
+  useEffect(() => { setExpanded(defaultExpanded); }, [defaultExpanded]);
 
   const linkedProblems = useMemo(() =>
     category.subPatterns.flatMap(s => s.techniques).flatMap(t => problemsByNodeId.get(t.id) ?? []),
@@ -380,7 +383,15 @@ export default function DSAPatterns() {
   );
   const totalPct = totalLinked > 0 ? Math.round((totalSolved / totalLinked) * 100) : 0;
 
-  const handleDeleteProblem = (id: string) => dispatch({ type: "DELETE_DSA", id });
+  const { confirm } = useConfirm();
+  const handleDeleteProblem = (id: string) =>
+    confirm({
+      title: "Delete this problem?",
+      message: "It's removed from your problem list too, along with its notes.",
+      type: "danger",
+      confirmText: "Delete",
+      onConfirm: () => dispatch({ type: "DELETE_DSA", id }),
+    });
 
   const isSearching = query.trim().length > 0;
 

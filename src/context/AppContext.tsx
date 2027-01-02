@@ -4,7 +4,6 @@ import { db } from "@lib/firebase";
 import { useAuth } from "./AuthContext";
 import type { AppState, Week } from "@app-types/index";
 import { createEmptyState, migrate, SCHEMA_VERSION } from "@lib/migrate";
-import { diffDays, localDateKey } from "@lib/dates";
 import { rootReducer } from "./rootReducer";
 import type { Action } from "./actions";
 
@@ -28,6 +27,8 @@ interface AppContextValue {
   docBytes: number;
   isTimerVisible: boolean;
   setIsTimerVisible: (val: boolean) => void;
+  /** Writes any edit still inside the debounce window (gives up after a few seconds offline). */
+  flushSave: () => Promise<void>;
 }
 
 const AppContext = createContext<AppContextValue | null>(null);
@@ -110,6 +111,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, [userId, loadNonce]);
 
   // ── Save (debounced) ────────────────────────────────────────────────────────
+  const pendingSave = useRef<(() => Promise<void>) | null>(null);
   const serialized = useMemo(() => JSON.stringify(state), [state]);
 
   useEffect(() => {
@@ -117,7 +119,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     if (serialized === lastSaved.current) return;
 
     setSaveStatus("saving");
-    const timer = setTimeout(async () => {
+    const run = async () => {
       const write = setDoc(doc(db, "users", userId), state);
       // With the persistent cache an offline write is queued locally and the
       // promise settles only once the server acknowledges it.
@@ -130,10 +132,36 @@ export function AppProvider({ children }: { children: ReactNode }) {
         console.error("Forge: failed to save", error);
         setSaveStatus("error");
       }
+    };
+    pendingSave.current = run;
+    const timer = setTimeout(() => {
+      if (pendingSave.current !== run) return;
+      pendingSave.current = null;
+      void run();
     }, SAVE_DEBOUNCE_MS);
 
-    return () => clearTimeout(timer);
+    return () => {
+      clearTimeout(timer);
+      if (pendingSave.current === run) pendingSave.current = null;
+    };
   }, [serialized, state, userId]);
+
+  // Write right away when the tab is hidden or closed, so the last edits
+  // inside the debounce window aren't lost.
+  useEffect(() => {
+    const flush = (e: Event) => {
+      if (e.type !== "pagehide" && document.visibilityState !== "hidden") return;
+      const run = pendingSave.current;
+      pendingSave.current = null;
+      void run?.();
+    };
+    window.addEventListener("pagehide", flush);
+    document.addEventListener("visibilitychange", flush);
+    return () => {
+      window.removeEventListener("pagehide", flush);
+      document.removeEventListener("visibilitychange", flush);
+    };
+  }, []);
 
   useEffect(() => {
     const onOffline = () => setSaveStatus(s => (s === "saving" || s === "saved" || s === "idle" ? "offline" : s));
@@ -155,6 +183,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const retryLoad = useCallback(() => setLoadNonce(n => n + 1), []);
 
+  const flushSave = useCallback(async () => {
+    const run = pendingSave.current;
+    pendingSave.current = null;
+    if (run) await Promise.race([run(), new Promise(resolve => setTimeout(resolve, BACKUP_TIMEOUT_MS))]);
+  }, []);
+
   // Dev-only maintenance hook for scripted data fixes during development.
   useEffect(() => {
     if (!import.meta.env.DEV) return;
@@ -175,8 +209,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
       docBytes: serialized.length,
       isTimerVisible,
       setIsTimerVisible,
+      flushSave,
     }),
-    [state, phase, loadError, retryLoad, completeOnboarding, saveStatus, serialized, isTimerVisible],
+    [state, phase, loadError, retryLoad, completeOnboarding, saveStatus, serialized, isTimerVisible, flushSave],
   );
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>;
@@ -189,23 +224,8 @@ export function useApp() {
 }
 
 // ─── COMPUTED SELECTORS (kept for pages not yet migrated to lib/selectors) ─────
-export function computeProgress(weeks: Week[]) {
-  const allTasks = weeks.flatMap(w => w.tasks);
-  const done = allTasks.filter(t => t.status === "done").length;
-  return allTasks.length > 0 ? Math.round((done / allTasks.length) * 100) : 0;
-}
-
 export function computeWeekProgress(week: Week) {
   const done = week.tasks.filter(t => t.status === "done").length;
   return week.tasks.length > 0 ? Math.round((done / week.tasks.length) * 100) : 0;
 }
 
-/**
- * 1-based sprint number for today. Clamped to the sprints that exist (never to
- * a hard-coded 8), so campaigns that grow past their original plan keep working.
- */
-export function getCurrentWeek(startDate: string, weekCount: number = Number.POSITIVE_INFINITY): number {
-  const elapsed = Math.max(0, diffDays(startDate, localDateKey()));
-  const current = Math.floor(elapsed / 7) + 1;
-  return Math.max(1, Math.min(current, Math.max(1, weekCount)));
-}

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useDebouncedSave } from "@lib/useDebouncedSave";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { ArrowLeft, AudioLines, Check, MessagesSquare, Pause, Play, RotateCcw, Shuffle, Sparkles, Star, Tags, Trash2, Wand2 } from "lucide-react";
 import type { StoryCard, StoryRehearsal } from "@app-types/index";
@@ -63,14 +64,15 @@ function Workspace({ initial, isNew }: { initial: StoryCard; isNew: boolean }) {
   const set = <K extends keyof StoryCard>(key: K, value: StoryCard[K]) => setForm(f => ({ ...f, [key]: value }));
 
   // Autosave real edits (rehearsals are owned by the store, never by the form).
-  useEffect(() => {
-    if (isNew || !live) return;
-    const merged = { ...form, rehearsals: live.rehearsals };
-    if (JSON.stringify(merged) === JSON.stringify(live)) return;
-    const t = window.setTimeout(() => dispatch({ type: "UPDATE_STORY", story: merged }), 600);
-    return () => window.clearTimeout(t);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [form]);
+  useDebouncedSave(
+    isNew || !live
+      ? null
+      : () => {
+          const merged = { ...form, rehearsals: live.rehearsals };
+          if (JSON.stringify(merged) !== JSON.stringify(live)) dispatch({ type: "UPDATE_STORY", story: merged });
+        },
+    [form],
+  );
 
   useTutorContext(
     form.title
@@ -458,7 +460,7 @@ function RehearseTab({ story }: { story: StoryCard }) {
 
   return (
     <div className={s.rehearseGrid}>
-      <Card padding="roomy" blueprint accent="var(--track-behavioral)" className={s.stage}>
+      <Card padding="roomy" accent="var(--track-behavioral)" className={s.stage}>
         <div className="u-eyebrow">Say it out loud</div>
         {phase === "ready" ? (
           <div className={s.qPick}>

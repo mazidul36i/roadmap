@@ -1,5 +1,5 @@
 import type { CSSProperties } from "react";
-import { ArrowRight, Clock, Sparkles } from "lucide-react";
+import { ArrowRight, BookOpen, Clock } from "lucide-react";
 import { useApp } from "@context/AppContext";
 import { Badge, ButtonLink, Card, Gem, GEM_LABEL, PageHeader, ProgressBar, gemTier } from "@ui/index";
 import { TRACKS } from "@content/taxonomy";
@@ -19,10 +19,10 @@ export default function LearnHub() {
       <PageHeader eyebrow="Learn" title="Tracks" subtitle="Interactive lessons with visualizers, quizzes and practice ladders. Every finished lesson adds its flashcards to your review deck." />
 
       {next && nextTrack && (
-        <Card glow accent={`var(${nextTrack.colorVar})`} padding="roomy">
+        <Card accent={`var(${nextTrack.colorVar})`} padding="roomy">
           <div className={s.next}>
             <span className={s.trackIcon} style={{ "--accent": `var(${nextTrack.colorVar})` } as CSSProperties} aria-hidden>
-              <Sparkles size={24} />
+              <BookOpen size={24} />
             </span>
             <div>
               <div className="u-eyebrow">Up next · {nextTrack.short}</div>

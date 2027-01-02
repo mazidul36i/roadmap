@@ -5,7 +5,7 @@
   display: grid;
   place-items: center;
   padding: var(--space-8) var(--gutter);
-  background: radial-gradient(1200px 600px at 50% -10%, var(--brand-soft), transparent 60%), var(--bg);
+  background: var(--bg);
   position: relative;
 }
 
@@ -173,9 +173,10 @@
   }
 }
 
-@media (max-width: 1023px) {
+/* Sit above the bottom nav, which only shows on phones. */
+@media (max-width: 767px) {
   .bar {
-    bottom: calc(var(--bottomnav-h) + var(--space-3));
+    bottom: calc(var(--bottomnav-h) + var(--space-3) + env(safe-area-inset-bottom));
   }
 }
 

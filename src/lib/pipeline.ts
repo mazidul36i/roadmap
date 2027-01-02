@@ -4,7 +4,7 @@
  */
 import type { Application, AppStatus } from "@app-types/index";
 
-export type SortKey = "newest" | "oldest" | "company" | "next-interview" | "stage";
+export type SortKey = "newest" | "oldest" | "updated" | "company" | "next-interview" | "stage";
 export type AddedWithin = "any" | "7d" | "30d" | "90d";
 
 /** Statuses that mean the application is finished. */
@@ -28,6 +28,8 @@ export interface PipelineFilters {
   statuses: AppStatus[];
   addedWithin: AddedWithin;
   hideClosed: boolean;
+  /** Only applications with no update in QUIET_DAYS. */
+  quietOnly?: boolean;
 }
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -46,6 +48,19 @@ export function companyKey(company: string): string {
 function time(iso: string | undefined): number {
   const t = iso ? Date.parse(iso) : NaN;
   return Number.isNaN(t) ? 0 : t;
+}
+
+/** Days without a status change before an applied or referred entry counts as quiet. */
+export const QUIET_DAYS = 21;
+
+/** When the status last changed; older entries fall back to when they were added. */
+const changed = (app: Pick<Application, "createdAt" | "statusChangedAt">) => time(app.statusChangedAt) || time(app.createdAt);
+
+/** Applied or referred, and nothing has changed for QUIET_DAYS: worth a follow-up or closing. */
+export function isQuiet(app: Pick<Application, "status" | "createdAt" | "statusChangedAt">, now = Date.now()): boolean {
+  if (app.status !== "applied" && app.status !== "referred") return false;
+  const since = changed(app);
+  return since > 0 && now - since >= QUIET_DAYS * DAY;
 }
 
 /** Earliest interview date that is today or later, as a timestamp, or null. */
@@ -78,6 +93,7 @@ export function filterApps(apps: Application[], f: PipelineFilters, now = Date.n
     if (f.statuses.length && !f.statuses.includes(a.status)) return false;
     if (f.hideClosed && CLOSED_STATUSES.includes(a.status) && !f.statuses.includes(a.status)) return false;
     if (cutoff && time(a.createdAt) < cutoff) return false;
+    if (f.quietOnly && !isQuiet(a, now)) return false;
     return matchesQuery(a, f.query);
   });
 }
@@ -90,6 +106,8 @@ export function sortApps(apps: Application[], key: SortKey, now = Date.now()): A
       return list.sort(byNewest);
     case "oldest":
       return list.sort((a, b) => time(a.createdAt) - time(b.createdAt));
+    case "updated":
+      return list.sort((a, b) => changed(b) - changed(a) || byNewest(a, b));
     case "company":
       return list.sort((a, b) => a.company.localeCompare(b.company, undefined, { sensitivity: "base" }) || byNewest(a, b));
     case "stage":
@@ -163,16 +181,21 @@ export interface PipelineStats {
   addedThisWeek: number;
   interviewing: number;
   offers: number;
+  /** Share of sent applications (not wishlist or withdrawn) that got any answer, rejections included. Null when none were sent. */
+  responseRate: number | null;
 }
 
 export function pipelineStats(apps: Application[], now = Date.now()): PipelineStats {
   const weekAgo = now - 7 * DAY;
   const interviewStages: AppStatus[] = ["interview-scheduled", "technical-round", "system-design-round"];
+  const sent = apps.filter(a => a.status !== "wishlist" && a.status !== "withdrawn");
+  const answered = sent.filter(a => a.status !== "applied" && a.status !== "referred").length;
   return {
     total: apps.length,
     active: apps.filter(a => !CLOSED_STATUSES.includes(a.status) && a.status !== "wishlist").length,
     addedThisWeek: apps.filter(a => time(a.createdAt) >= weekAgo).length,
     interviewing: apps.filter(a => interviewStages.includes(a.status)).length,
     offers: apps.filter(a => a.status === "offer").length,
+    responseRate: sent.length ? Math.round((answered / sent.length) * 100) : null,
   };
 }

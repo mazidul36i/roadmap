@@ -8,10 +8,8 @@ import s from "./Display.module.css";
 interface CardProps extends HTMLAttributes<HTMLDivElement> {
   padding?: "flush" | "compact" | "normal" | "roomy";
   raised?: boolean;
-  /** CSS colour (usually a var()) for the accent edge / glow / icons. */
+  /** CSS colour (usually a var()) for the accent edge and icons. */
   accent?: string;
-  glow?: boolean;
-  blueprint?: boolean;
   /** Render as a router link; makes the whole card interactive. */
   to?: string;
   interactive?: boolean;
@@ -22,8 +20,6 @@ export function Card({
   padding = "normal",
   raised,
   accent,
-  glow,
-  blueprint,
   to,
   interactive,
   as: Tag = "div",
@@ -37,8 +33,6 @@ export function Card({
     padding !== "normal" && s[padding],
     raised && s.raised,
     accent && s.accent,
-    glow && s.glow,
-    blueprint && s.blueprint,
     (to || interactive) && s.interactive,
     className,
   );
@@ -91,16 +85,15 @@ interface BadgeProps {
   /** Arbitrary colour (e.g. a track var); overrides tone. */
   color?: string;
   icon?: ReactNode;
-  outline?: boolean;
   children: ReactNode;
   className?: string;
   title?: string;
 }
 
-export function Badge({ tone = "neutral", color, icon, outline, children, className, title }: BadgeProps) {
+export function Badge({ tone = "neutral", color, icon, children, className, title }: BadgeProps) {
   return (
     <span
-      className={cx(s.badge, color ? s["tone-custom"] : s[`tone-${tone}`], outline && s.outline, className)}
+      className={cx(s.badge, color ? s["tone-custom"] : s[`tone-${tone}`], className)}
       style={color ? ({ "--accent": color } as CSSProperties) : undefined}
       title={title}
     >

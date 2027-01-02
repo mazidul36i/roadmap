@@ -30,7 +30,7 @@ export function QuestsCard({ className }: { className?: string }) {
       <CardHeader
         title="Daily quests"
         icon={<Target size={20} />}
-        subtitle={done === items.length && items.length ? "All done. Legendary." : `${done} of ${items.length} complete`}
+        subtitle={!items.length ? "Nothing planned yet" : done === items.length ? "All done for today" : `${done} of ${items.length} done`}
       />
       <ul className={s.quests}>
         {items.map(q => {

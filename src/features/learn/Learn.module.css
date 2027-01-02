@@ -183,7 +183,7 @@
 
 .node[data-state="done"] {
   border-color: color-mix(in srgb, var(--accent) 55%, var(--border));
-  background: linear-gradient(150deg, color-mix(in srgb, var(--accent) 12%, var(--surface-2)), var(--surface-2) 70%);
+  background: color-mix(in srgb, var(--accent) 12%, var(--surface-2));
 }
 
 .node[data-state="next"] {
@@ -307,7 +307,7 @@
   padding: var(--space-5);
   border-radius: var(--r-md);
   border: 1px solid color-mix(in srgb, var(--accent) 35%, var(--border));
-  background: linear-gradient(145deg, color-mix(in srgb, var(--accent) 10%, var(--surface-1)), var(--surface-1) 65%);
+  background: color-mix(in srgb, var(--accent) 10%, var(--surface-1));
 }
 
 .signalsTitle {
@@ -567,7 +567,7 @@
   padding: var(--space-6);
   border-radius: var(--r-lg);
   border: 1px solid color-mix(in srgb, var(--brand) 30%, var(--border));
-  background: radial-gradient(500px 160px at 100% 0%, var(--brand-soft), transparent 70%), var(--surface-1);
+  background: var(--surface-1);
 }
 
 .masteryRow {

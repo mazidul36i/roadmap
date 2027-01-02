@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useLocation } from "react-router-dom";
 import { AnimatePresence, motion } from "framer-motion";
 import {
   Check,
@@ -9,7 +10,6 @@ import {
   Copy,
   MessageSquare,
   Plus,
-  Sparkles,
   StickyNote,
   Trash2,
   X
@@ -69,6 +69,7 @@ function EditableText({
       return (
         <textarea
           autoFocus
+          onClick={e => e.stopPropagation()}
           className="form-textarea"
           style={{
             ...style,
@@ -90,6 +91,7 @@ function EditableText({
     return (
       <input
         autoFocus
+        onClick={e => e.stopPropagation()}
         className="form-input"
         style={{
           ...style,
@@ -115,6 +117,7 @@ function EditableText({
       style={{ ...style }}
       onClick={(e) => {
         e.stopPropagation();
+        setTempValue(value);
         setIsEditing(true);
       }}
     >
@@ -140,6 +143,18 @@ export default function Roadmap() {
   const [openNotes, setOpenNotes] = useState<Set<string>>(new Set());
   const [mockPrep, setMockPrep] = useState<{ weekTitle: string; questions: string[] } | null>(null);
   const [copied, setCopied] = useState<number | null>(null);
+
+  // The command palette links to /plan#task-<id>: open that week and scroll to the task.
+  const { hash } = useLocation();
+  useEffect(() => {
+    const id = hash.startsWith("#task-") ? hash.slice(6) : "";
+    const week = id && state.weeks.find(w => w.tasks.some(t => t.id === id));
+    if (!week) return;
+    setOpenWeeks(s => new Set(s).add(week.id));
+    const t = setTimeout(() => document.getElementById(`task-${id}`)?.scrollIntoView({ block: "center", behavior: "smooth" }), 350);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hash]);
 
   const toggle = (id: string) => setOpenWeeks(s => {
     const n = new Set(s);
@@ -227,7 +242,6 @@ export default function Roadmap() {
                     padding: "10px 14px", marginBottom: 16,
                     display: "flex", alignItems: "flex-start", gap: 8
                   }}>
-                    <span style={{ marginTop: 2 }}>🎯</span>
                     <div style={{ flex: 1 }}>
                       <strong>Goal:</strong>{" "}
                       <EditableText
@@ -243,14 +257,14 @@ export default function Roadmap() {
                       }}
                       style={{ fontSize: "0.75rem", padding: "4px 8px" }}
                     >
-                      <Sparkles size={12} /> Mock Prep
+                      <MessageSquare size={12} /> Mock prep
                     </button>
                   </div>
 
                   {week.tasks.map(task => {
                     const noteOpen = openNotes.has(task.id);
                     return (
-                      <motion.div layout key={task.id}>
+                      <motion.div layout key={task.id} id={`task-${task.id}`}>
                         <motion.div
                           className="task-row"
                           whileHover={{ x: 4 }}
@@ -369,7 +383,7 @@ export default function Roadmap() {
                   <MessageSquare size={18} style={{ color: "var(--accent)" }} />
                   <h2 className="modal-title">Mock Interview Prep: {mockPrep.weekTitle}</h2>
                 </div>
-                <button className="btn btn-ghost btn-icon" onClick={() => setMockPrep(null)}><X size={16} /></button>
+                <button className="btn btn-ghost btn-icon" onClick={() => setMockPrep(null)} aria-label="Close"><X size={16} /></button>
               </div>
 
               <div style={{ padding: "16px 0" }}>
@@ -384,6 +398,7 @@ export default function Roadmap() {
                         <div style={{ fontSize: "0.88rem", fontWeight: 500, lineHeight: 1.4 }}>{q}</div>
                         <button
                           className="btn btn-ghost btn-icon btn-sm"
+                          aria-label="Copy question"
                           onClick={() => {
                             navigator.clipboard.writeText(q);
                             setCopied(i);
@@ -399,7 +414,7 @@ export default function Roadmap() {
               </div>
 
               <div className="flex gap-8" style={{ marginTop: 16 }}>
-                <button className="btn btn-primary" style={{ flex: 1 }} onClick={() => setMockPrep(null)}>Got it!
+                <button className="btn btn-primary" style={{ flex: 1 }} onClick={() => setMockPrep(null)}>Done
                 </button>
                 <button
                   className="btn btn-secondary"

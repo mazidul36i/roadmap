@@ -33,37 +33,13 @@
 .card.interactive:hover {
   border-color: var(--border-strong);
   background: var(--surface-hover);
-  transform: translateY(-2px);
-  box-shadow: var(--elev-2);
   text-decoration: none;
-}
-
-.card.interactive:active {
-  transform: translateY(0) scale(0.99);
 }
 
 /* Accent edge in a track or brand colour, set via --accent on the element. */
 .card.accent {
   border-color: color-mix(in srgb, var(--accent, var(--brand)) 30%, var(--border));
   box-shadow: inset 0 1px 0 color-mix(in srgb, var(--accent, var(--brand)) 40%, transparent);
-}
-
-.card.glow::before {
-  content: "";
-  position: absolute;
-  inset: -1px;
-  border-radius: inherit;
-  padding: 1px;
-  background: linear-gradient(140deg, color-mix(in srgb, var(--accent, var(--brand)) 70%, transparent), transparent 45%);
-  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
-  -webkit-mask-composite: xor;
-  mask-composite: exclude;
-  pointer-events: none;
-}
-
-.blueprint {
-  background-image: var(--dot-grid);
-  background-size: 18px 18px;
 }
 
 .cardHeader {
@@ -107,11 +83,6 @@
   line-height: 1;
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
-}
-
-.badge.outline {
-  background: transparent;
-  border: 1px solid color-mix(in srgb, var(--tone) 40%, transparent);
 }
 
 .tone-neutral { --tone: var(--text-2); }

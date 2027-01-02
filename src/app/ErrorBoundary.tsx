@@ -46,7 +46,7 @@ export class ErrorBoundary extends Component<Props, State> {
       >
         <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 12, maxWidth: 520 }}>
           <TriangleAlert size={36} color="var(--warning)" aria-hidden />
-          <h2 style={{ fontSize: "var(--fs-xl)" }}>This part of Forge hit a snag</h2>
+          <h2 style={{ fontSize: "var(--fs-xl)" }}>Something went wrong on this page</h2>
           <p className="u-muted u-sm">Your data is safe. Reloading usually fixes it.</p>
           <code className="u-xs u-faint" style={{ whiteSpace: "pre-wrap", wordBreak: "break-word" }} data-testid="error-message">
             {error.message}

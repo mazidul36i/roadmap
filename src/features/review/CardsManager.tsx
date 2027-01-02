@@ -131,7 +131,7 @@ export function CardsManager() {
         <GenerateCards />
       </div>
 
-      <EditCardDialog card={editing} onClose={() => setEditing(null)} />
+      <EditCardDialog key={editing?.id ?? "closed"} card={editing} onClose={() => setEditing(null)} />
     </div>
   );
 }
@@ -139,7 +139,6 @@ export function CardsManager() {
 function EditCardDialog({ card, onClose }: { card: Flashcard | null; onClose: () => void }) {
   const { dispatch } = useApp();
   const [draft, setDraft] = useState<Flashcard | null>(card);
-  if (card && draft?.id !== card.id) setDraft(card);
   return (
     <Dialog
       open={!!card}
@@ -152,6 +151,7 @@ function EditCardDialog({ card, onClose }: { card: Flashcard | null; onClose: ()
           </Button>
           <Button
             variant="primary"
+            disabled={!draft?.front.trim() || !draft?.back.trim()}
             onClick={() => {
               if (draft) dispatch({ type: "UPDATE_USER_CARD", card: draft });
               onClose();
@@ -242,7 +242,7 @@ function GenerateCards() {
           ))}
           <div className="u-cluster">
             <Button variant="primary" onClick={accept}>
-              Add {proposals.filter(p => p.keep).length} cards
+              {(n => `Add ${n} ${n === 1 ? "card" : "cards"}`)(proposals.filter(p => p.keep).length)}
             </Button>
             <Button variant="ghost" onClick={() => setProposals([])}>
               Discard

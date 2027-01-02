@@ -1,8 +1,6 @@
 import { useEditor, EditorContent } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
 import Placeholder from '@tiptap/extension-placeholder';
-import Underline from '@tiptap/extension-underline';
-import Link from '@tiptap/extension-link';
 import Highlight from '@tiptap/extension-highlight';
 import { 
   Bold, 
@@ -31,16 +29,18 @@ const MenuBar = ({ editor }: { editor: any }) => {
   if (!editor) return null;
 
   const setLink = () => {
-    const url = window.prompt('URL');
-    if (url) {
-      editor.chain().focus().extendMarkRange('link').setLink({ href: url }).run();
-    }
+    const url = window.prompt('Link URL (leave empty to remove)', editor.getAttributes('link').href ?? '');
+    if (url === null) return;
+    const chain = editor.chain().focus().extendMarkRange('link');
+    if (url.trim()) chain.setLink({ href: url.trim() }).run();
+    else chain.unsetLink().run();
   };
 
   return (
     <div className="editor-toolbar">
       <div className="editor-toolbar-group">
         <button
+          type="button"
           onClick={() => editor.chain().focus().toggleHeading({ level: 1 }).run()}
           className={`editor-btn ${editor.isActive('heading', { level: 1 }) ? 'active' : ''}`}
           title="Heading 1"
@@ -48,6 +48,7 @@ const MenuBar = ({ editor }: { editor: any }) => {
           <Heading1 size={16} />
         </button>
         <button
+          type="button"
           onClick={() => editor.chain().focus().toggleHeading({ level: 2 }).run()}
           className={`editor-btn ${editor.isActive('heading', { level: 2 }) ? 'active' : ''}`}
           title="Heading 2"
@@ -60,6 +61,7 @@ const MenuBar = ({ editor }: { editor: any }) => {
 
       <div className="editor-toolbar-group">
         <button
+          type="button"
           onClick={() => editor.chain().focus().toggleBold().run()}
           className={`editor-btn ${editor.isActive('bold') ? 'active' : ''}`}
           title="Bold"
@@ -67,6 +69,7 @@ const MenuBar = ({ editor }: { editor: any }) => {
           <Bold size={16} />
         </button>
         <button
+          type="button"
           onClick={() => editor.chain().focus().toggleItalic().run()}
           className={`editor-btn ${editor.isActive('italic') ? 'active' : ''}`}
           title="Italic"
@@ -74,6 +77,7 @@ const MenuBar = ({ editor }: { editor: any }) => {
           <Italic size={16} />
         </button>
         <button
+          type="button"
           onClick={() => editor.chain().focus().toggleUnderline().run()}
           className={`editor-btn ${editor.isActive('underline') ? 'active' : ''}`}
           title="Underline"
@@ -81,6 +85,7 @@ const MenuBar = ({ editor }: { editor: any }) => {
           <UnderlineIcon size={16} />
         </button>
         <button
+          type="button"
           onClick={() => editor.chain().focus().toggleHighlight().run()}
           className={`editor-btn ${editor.isActive('highlight') ? 'active' : ''}`}
           title="Highlight"
@@ -93,6 +98,7 @@ const MenuBar = ({ editor }: { editor: any }) => {
 
       <div className="editor-toolbar-group">
         <button
+          type="button"
           onClick={() => editor.chain().focus().toggleBulletList().run()}
           className={`editor-btn ${editor.isActive('bulletList') ? 'active' : ''}`}
           title="Bullet List"
@@ -100,6 +106,7 @@ const MenuBar = ({ editor }: { editor: any }) => {
           <List size={16} />
         </button>
         <button
+          type="button"
           onClick={() => editor.chain().focus().toggleOrderedList().run()}
           className={`editor-btn ${editor.isActive('orderedList') ? 'active' : ''}`}
           title="Ordered List"
@@ -112,6 +119,7 @@ const MenuBar = ({ editor }: { editor: any }) => {
 
       <div className="editor-toolbar-group">
         <button
+          type="button"
           onClick={() => editor.chain().focus().toggleBlockquote().run()}
           className={`editor-btn ${editor.isActive('blockquote') ? 'active' : ''}`}
           title="Blockquote"
@@ -119,6 +127,7 @@ const MenuBar = ({ editor }: { editor: any }) => {
           <Quote size={16} />
         </button>
         <button
+          type="button"
           onClick={() => editor.chain().focus().toggleCodeBlock().run()}
           className={`editor-btn ${editor.isActive('codeBlock') ? 'active' : ''}`}
           title="Code Block"
@@ -126,6 +135,7 @@ const MenuBar = ({ editor }: { editor: any }) => {
           <Code size={16} />
         </button>
         <button
+          type="button"
           onClick={setLink}
           className={`editor-btn ${editor.isActive('link') ? 'active' : ''}`}
           title="Add Link"
@@ -137,10 +147,10 @@ const MenuBar = ({ editor }: { editor: any }) => {
       <div className="editor-toolbar-divider" />
 
       <div className="editor-toolbar-group">
-        <button onClick={() => editor.chain().focus().undo().run()} className="editor-btn" title="Undo">
+        <button type="button" onClick={() => editor.chain().focus().undo().run()} className="editor-btn" title="Undo">
           <Undo size={16} />
         </button>
-        <button onClick={() => editor.chain().focus().redo().run()} className="editor-btn" title="Redo">
+        <button type="button" onClick={() => editor.chain().focus().redo().run()} className="editor-btn" title="Redo">
           <Redo size={16} />
         </button>
       </div>
@@ -151,13 +161,10 @@ const MenuBar = ({ editor }: { editor: any }) => {
 export default function Editor({ content, onChange, placeholder = 'Start typing...' }: EditorProps) {
   const editor = useEditor({
     extensions: [
-      StarterKit,
+      // StarterKit in Tiptap 3 already includes Link and Underline.
+      StarterKit.configure({ link: { openOnClick: false } }),
       Placeholder.configure({
         placeholder,
-      }),
-      Underline,
-      Link.configure({
-        openOnClick: false,
       }),
       Highlight,
     ],

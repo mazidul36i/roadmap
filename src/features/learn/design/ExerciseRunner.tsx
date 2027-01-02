@@ -270,7 +270,7 @@ export default function ExerciseRunner() {
     return (
       <div className={s.page}>
         {header}
-        <Card padding="roomy" blueprint accent={ACCENT}>
+        <Card padding="roomy" accent={ACCENT}>
           <h2 className={s.sectionTitle}>How this works</h2>
           <ol className={s.plan}>
             {EXERCISE_STEPS.map((st, i) => (
@@ -366,7 +366,7 @@ export default function ExerciseRunner() {
       <div className={s.page}>
         {header}
         <div className={s.summaryGrid}>
-          <Card padding="roomy" blueprint accent={ACCENT} glow>
+          <Card padding="roomy" accent={ACCENT}>
             <div className={s.scoreRow}>
               <ProgressRing value={selfPct ?? 0} max={100} size={96} stroke={8} color={ACCENT} ariaLabel={`Self score ${selfPct ?? 0}%`}>
                 <strong className="u-display">{selfPct ?? "–"}%</strong>

@@ -180,9 +180,4 @@ function upgradeFromV1(state: AppState): AppState {
   };
 }
 
-/** Rough serialised size of the state document, used to warn before the 1 MiB Firestore limit. */
-export function documentBytes(state: AppState): number {
-  return new Blob([JSON.stringify(state)]).size;
-}
-
 export const DOC_WARN_BYTES = 700 * 1024;

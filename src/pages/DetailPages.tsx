@@ -1,75 +1,19 @@
-import { useState } from "react";
-import { useNavigate, useParams, useSearchParams } from "react-router-dom";
-import {
-  ArrowLeft,
-  BookOpen,
-  BrainCircuit,
-  ExternalLink,
-  FileText,
-  Link as LinkIcon,
-  Loader2,
-  Plus,
-  Save,
-  Sparkles,
-  Trash2,
-  Wand2,
-  X
-} from "lucide-react";
-import { Link } from "react-router-dom";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { ArrowLeft, ExternalLink, Plus, Save, Trash2, X } from "lucide-react";
 import { uid, useApp } from "@context/AppContext";
 import { useConfirm } from "@context/ConfirmationContext";
 import { useToast } from "@context/ToastContext";
-import { aiExplain, aiHints, aiStoryReview, aiStorySummary, aiTags } from "@lib/legacyAi";
+import { APP_STATUSES, APP_STATUS_LABEL, RESOURCE_CATEGORIES, RESOURCE_TYPES } from "@content/taxonomy";
+import { LinkedNotes } from "@features/library/LinkedNotes";
+import { formatShort, localDateKey } from "@lib/dates";
+import { companyKey, relativeDay } from "@lib/pipeline";
 import { normalizeUrl, trackerUrlFromNotes } from "@lib/tracker";
-import type {
-  Application,
-  AppStatus,
-  DSADifficulty,
-  DSAPlatform,
-  DSAProblem,
-  MockInterview,
-  MockType,
-  NoteCategory,
-  Resource,
-  ResourceType,
-  SDStatus,
-  StoryCard,
-  SystemDesignTopic
-} from "@app-types/index";
+import type { Application, AppStatus, InterviewDate, NoteCategory, Resource, SDStatus, SystemDesignTopic } from "@app-types/index";
 
-const TOPICS = ["Arrays", "Strings", "Hashmaps", "Stack", "Queue", "Linked List", "Trees", "BST", "Graphs", "Heap", "Binary Search", "Two Pointer", "Sliding Window", "Dynamic Programming", "Backtracking", "Trie", "Greedy", "Math"];
-const DIFFICULTIES: DSADifficulty[] = ["Easy", "Medium", "Hard"];
-const PLATFORMS: DSAPlatform[] = ["LeetCode", "HackerRank", "CodeForces", "InterviewBit", "Other"];
-const SD_STATUS: Record<SDStatus, string> = { "not-started": "Not Started", "in-progress": "In Progress", done: "Done" };
-const APP_STATUSES: { key: AppStatus; label: string }[] = [
-  { key: "wishlist", label: "Wishlist" },
-  { key: "applied", label: "Applied" },
-  { key: "referred", label: "Referred" },
-  { key: "interview-scheduled", label: "Interview Scheduled" },
-  { key: "technical-round", label: "Technical Round" },
-  { key: "system-design-round", label: "System Design Round" },
-  { key: "offer", label: "Offer" },
-  { key: "rejected", label: "Rejected" },
-  { key: "withdrawn", label: "Withdrawn" },
-];
-const MOCK_TYPES: MockType[] = ["DSA", "System Design", "Resume/Story"];
-const RESOURCE_CATEGORIES = ["dsa", "system-design", "behavioral", "frontend", "backend", "general"] as const;
-const RESOURCE_TYPES: ResourceType[] = ["article", "video", "pdf", "course", "tool", "repo"];
-const STORY_TAGS = ["performance", "search", "async processing", "data pipeline", "architecture", "reliability", "optimization"];
-
-const emptyDsa = (): Omit<DSAProblem, "id"> => ({
-  name: "",
-  topics: ["Arrays"],
-  difficulty: "Medium",
-  platform: "LeetCode",
-  solved: false,
-  timeTaken: 0,
-  pattern: "",
-  mistakes: "",
-  url: "",
-  notes: "",
-  linkedNoteIds: []
-});
+const SD_STATUS: Record<SDStatus, string> = { "not-started": "Not started", "in-progress": "In progress", done: "Done" };
+const INTERVIEW_TYPES = ["Technical", "System Design", "Behavioral", "HR", "Final"];
+const SD_HOME = "/learn/system-design?tab=topics";
 
 const emptySd = (): Omit<SystemDesignTopic, "id"> => ({
   title: "",
@@ -94,30 +38,6 @@ const emptyApp = (status: AppStatus = "wishlist"): Omit<Application, "id" | "cre
   linkedNoteIds: []
 });
 
-const emptyMock = (): Omit<MockInterview, "id"> => ({
-  type: "DSA",
-  date: new Date().toISOString().slice(0, 10),
-  score: 7,
-  wrongPoints: [],
-  improvements: "",
-  interviewer: "",
-  notes: "",
-  linkedNoteIds: []
-});
-
-const emptyStory = (): Omit<StoryCard, "id"> => ({
-  title: "",
-  problem: "",
-  action: "",
-  result: "",
-  metrics: "",
-  shortVersion: "",
-  longVersion: "",
-  tags: [],
-  notes: "",
-  linkedNoteIds: []
-});
-
 const emptyResource = (): Omit<Resource, "id" | "createdAt"> => ({
   title: "",
   url: "",
@@ -129,6 +49,10 @@ const emptyResource = (): Omit<Resource, "id" | "createdAt"> => ({
   linkedNoteIds: []
 });
 
+/**
+ * Header, Back/Save/Delete toolbar and the page body. Ctrl/Cmd+S saves, and Back
+ * asks before throwing away unsaved edits.
+ */
 function DetailShell({
   title,
   subtitle,
@@ -137,38 +61,63 @@ function DetailShell({
   onSave,
   onDelete,
   canSave = true,
-  saveLabel = "Save"
+  dirty = false,
+  saveLabel = "Save",
+  extraAction
 }: {
   title: string;
-  subtitle: string;
+  subtitle?: string;
   backTo: string;
-  children: React.ReactNode;
+  children: ReactNode;
   onSave: () => void;
   onDelete?: () => void;
   canSave?: boolean;
+  dirty?: boolean;
   saveLabel?: string;
+  extraAction?: ReactNode;
 }) {
   const navigate = useNavigate();
+  const { confirm } = useConfirm();
+  const saveRef = useRef(onSave);
+  saveRef.current = canSave ? onSave : () => {};
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "s") {
+        e.preventDefault();
+        saveRef.current();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
+  const back = () =>
+    dirty
+      ? confirm({ title: "Discard changes?", message: "Your edits on this page aren't saved yet.", type: "warning", confirmText: "Discard", onConfirm: () => navigate(backTo) })
+      : navigate(backTo);
+
   return (
     <div className="detail-page">
       <div className="detail-toolbar">
-        <button className="btn btn-ghost" onClick={() => navigate(backTo)}>
+        <button className="btn btn-ghost" onClick={back}>
           <ArrowLeft size={14} /> Back
         </button>
         <div className="flex gap-8">
           {onDelete && (
-            <button className="btn btn-danger" onClick={onDelete}>
+            <button className="btn btn-ghost btn-danger-hover" onClick={onDelete}>
               <Trash2 size={14} /> Delete
             </button>
           )}
-          <button className="btn btn-primary" disabled={!canSave} onClick={onSave}>
+          {extraAction}
+          <button className="btn btn-primary" disabled={!canSave} onClick={onSave} title="Ctrl+S">
             <Save size={14} /> {saveLabel}
           </button>
         </div>
       </div>
       <div className="detail-header">
         <h1>{title}</h1>
-        <p>{subtitle}</p>
+        {subtitle && <p>{subtitle}</p>}
       </div>
       {children}
     </div>
@@ -179,9 +128,8 @@ function NotFound({ label, backTo }: { label: string; backTo: string }) {
   const navigate = useNavigate();
   return (
     <div className="empty-state">
-      <div className="empty-state-icon">?</div>
       <h3>{label} not found</h3>
-      <p>This record may have been deleted or the link may be old.</p>
+      <p>It may have been deleted, or the link is old.</p>
       <button className="btn btn-primary" onClick={() => navigate(backTo)}>
         <ArrowLeft size={14} /> Back
       </button>
@@ -189,196 +137,26 @@ function NotFound({ label, backTo }: { label: string; backTo: string }) {
   );
 }
 
-function Field({ label, children }: { label: string; children: React.ReactNode }) {
-  return <div className="form-group"><label className="form-label">{label}</label>{children}</div>;
+function Field({ label, children }: { label: string; children: ReactNode }) {
+  return <label className="form-group"><span className="form-label">{label}</span>{children}</label>;
 }
 
-function LinkedNotes<T extends { id?: string; linkedNoteIds?: string[] }>({
-  entity,
-  noteCategory,
-  title,
-  updateEntity
-}: {
-  entity: T;
-  noteCategory: NoteCategory;
+/** Linked notes for a saved record. Links are saved straight away, apart from the form's Save. */
+function NotesSide({ saved, ids, title, category, onChange }: {
+  saved: boolean;
+  ids: string[] | undefined;
   title: string;
-  updateEntity: (next: T) => void;
+  category: NoteCategory;
+  onChange: (ids: string[]) => void;
 }) {
-  const { state, dispatch } = useApp();
-  const navigate = useNavigate();
-  const linkedIds = entity.linkedNoteIds || [];
-  const linked = state.notes.filter(n => linkedIds.includes(n.id));
-
-  const createLinkedNote = () => {
-    if (!entity.id) return;
-    const now = new Date().toISOString();
-    const note = {
-      id: uid(),
-      title: `Notes: ${title || "Untitled"}`,
-      content: "",
-      category: noteCategory,
-      tags: [noteCategory],
-      createdAt: now,
-      updatedAt: now
-    };
-    dispatch({ type: "ADD_NOTE", note });
-    updateEntity({ ...entity, linkedNoteIds: [...linkedIds, note.id] });
-  };
-
-  const unlink = (id: string) => updateEntity({ ...entity, linkedNoteIds: linkedIds.filter(x => x !== id) });
-
-  return (
-    <div className="card detail-section">
-      <div className="detail-section-header">
-        <div>
-          <div className="section-title"><LinkIcon size={16} /> Linked Notes</div>
-          <p className="detail-muted">Attach full notes while keeping this page as the main workspace.</p>
-        </div>
-        <button className="btn btn-secondary btn-sm" onClick={createLinkedNote} disabled={!entity.id}>
-          <Plus size={13} /> Create Linked Note
-        </button>
-      </div>
-      {!entity.id && <div className="text-muted">Save this record before linking notes.</div>}
-      {entity.id && linked.length === 0 && <div className="text-muted">No linked notes yet.</div>}
-      {linked.map(n => (
-        <div key={n.id} className="linked-note-row">
-          <FileText size={15} />
-          <button className="linked-note-title" onClick={() => navigate("/notes")}>{n.title}</button>
-          <span className="text-muted">{n.updatedAt.slice(0, 10)}</span>
-          <button className="btn btn-ghost btn-icon" onClick={() => unlink(n.id)} title="Unlink note">
-            <X size={13} />
-          </button>
-        </div>
-      ))}
-    </div>
-  );
+  if (!saved) return <div className="card detail-section text-muted">Save this first to attach notes.</div>;
+  return <LinkedNotes linkedIds={ids} onChange={onChange} title={title} category={category} />;
 }
 
-function toggleValue(values: string[], value: string) {
-  return values.includes(value) ? values.filter(v => v !== value) : [...values, value];
-}
-
-export function DSAProblemDetail() {
-  const { id } = useParams();
-  const isNew = id === "new";
-  const { state, dispatch } = useApp();
-  const { confirm } = useConfirm();
-  const navigate = useNavigate();
-  const existing = !isNew ? state.dsaProblems.find(p => p.id === id) : null;
-  const [form, setForm] = useState<DSAProblem>(() => ({ ...emptyDsa(), ...(existing || {}), id: existing?.id || "" }));
-  const [isFetching, setIsFetching] = useState(false);
-  const [aiLoading, setAiLoading] = useState(false);
-  const [aiOutput, setAiOutput] = useState<string | string[] | null>(null);
-
-  if (!isNew && !existing) return <NotFound label="DSA problem" backTo="/dsa" />;
-  const set = (k: keyof DSAProblem, v: any) => setForm(f => ({ ...f, [k]: v }));
-
-  const fetchLeetCodeDetails = async () => {
-    if (!form.url.includes("leetcode.com/problems/")) return alert("Please enter a valid LeetCode problem URL first");
-    setIsFetching(true);
-    try {
-      const slug = form.url.split("problems/")[1].split("/")[0];
-      const res = await fetch(`https://alfa-leetcode-api.onrender.com/select?titleSlug=${slug}`);
-      const data = await res.json();
-      if (!data.questionTitle) return alert("Could not find problem details for this URL");
-      setForm(f => ({ ...f, name: data.questionTitle, difficulty: data.difficulty || f.difficulty }));
-    } catch {
-      alert("Failed to fetch details. The API might be down.");
-    } finally {
-      setIsFetching(false);
-    }
-  };
-
-  const runAi = async (type: "hint" | "explain") => {
-    setAiLoading(true);
-    setAiOutput(null);
-    try {
-      if (type === "hint") {
-        const hints = await aiHints(form.name, form.notes);
-        setAiOutput(hints.length ? hints : ["No hints returned."]);
-      } else {
-        setAiOutput(await aiExplain(form.name));
-      }
-    } catch (e) {
-      setAiOutput(e instanceof Error ? e.message : "Failed to generate response.");
-    } finally {
-      setAiLoading(false);
-    }
-  };
-
-  const save = () => {
-    if (!form.name.trim()) return;
-    if (isNew) {
-      const problem = { ...form, id: uid() };
-      dispatch({ type: "ADD_DSA", problem });
-      navigate(`/dsa/${problem.id}`);
-    } else {
-      dispatch({ type: "UPDATE_DSA", problem: form });
-      navigate("/dsa");
-    }
-  };
-
-  return (
-    <DetailShell
-      title={isNew ? "Add DSA Problem" : form.name || "DSA Problem"}
-      subtitle="Track attempts, mistakes, patterns, notes, and practice links."
-      backTo="/dsa"
-      onSave={save}
-      canSave={!!form.name.trim()}
-      saveLabel={isNew ? "Create Problem" : "Save Problem"}
-      onDelete={!isNew ? () => confirm({ title: "Delete Problem", message: `Delete "${form.name}"?`, type: "danger", confirmText: "Delete", onConfirm: () => { dispatch({ type: "DELETE_DSA", id: form.id }); navigate("/dsa"); } }) : undefined}
-    >
-      <div className="detail-grid">
-        <div className="card detail-section">
-          {form.patternNodeId && (
-            <div style={{ marginBottom: 16 }}>
-              <Link to={`/dsa-patterns`} className="pattern-back-chip">
-                <BrainCircuit size={12} /> View in DSA Patterns
-              </Link>
-            </div>
-          )}
-          <Field label="Problem URL">
-            <div className="flex gap-8">
-              <input className="form-input" value={form.url} onChange={e => set("url", e.target.value)} placeholder="https://leetcode.com/problems/..." />
-              <button className="btn btn-secondary btn-icon" onClick={fetchLeetCodeDetails} disabled={isFetching} title="Auto-fill details">
-                {isFetching ? <Loader2 size={16} className="animate-spin" /> : <Wand2 size={16} />}
-              </button>
-              {form.url && <a className="btn btn-secondary btn-icon" href={form.url} target="_blank" rel="noreferrer"><ExternalLink size={16} /></a>}
-            </div>
-          </Field>
-          <Field label="Problem Name"><input className="form-input" value={form.name} onChange={e => set("name", e.target.value)} /></Field>
-          <Field label="Topics">
-            <div className="tag-cloud">{TOPICS.map(t => <button key={t} className={`tag ${form.topics.includes(t) ? "active" : ""}`} onClick={() => set("topics", toggleValue(form.topics, t))}>{t}</button>)}</div>
-          </Field>
-          <div className="grid-2" style={{ gap: 12 }}>
-            <Field label="Difficulty"><select className="form-select" value={form.difficulty} onChange={e => set("difficulty", e.target.value)}>{DIFFICULTIES.map(d => <option key={d}>{d}</option>)}</select></Field>
-            <Field label="Platform"><select className="form-select" value={form.platform} onChange={e => set("platform", e.target.value)}>{PLATFORMS.map(p => <option key={p}>{p}</option>)}</select></Field>
-          </div>
-          <div className="grid-2" style={{ gap: 12 }}>
-            <Field label="Time Taken (min)"><input type="number" min={0} className="form-input" value={form.timeTaken} onChange={e => set("timeTaken", +e.target.value)} /></Field>
-            <Field label="Solved"><label className="detail-check"><input type="checkbox" checked={form.solved} onChange={e => set("solved", e.target.checked)} /> Marked as solved</label></Field>
-          </div>
-          <Field label="Pattern Used"><input className="form-input" value={form.pattern} onChange={e => set("pattern", e.target.value)} /></Field>
-          <Field label="Mistakes Made"><textarea className="form-textarea" value={form.mistakes} onChange={e => set("mistakes", e.target.value)} /></Field>
-        </div>
-        <div className="detail-side">
-          <div className="card detail-section">
-            <div className="section-title"><Sparkles size={16} /> Practice Help</div>
-            <div className="flex gap-8 mb-16">
-              <button className="btn btn-secondary btn-sm" onClick={() => runAi("hint")} disabled={!state.aiEnabled || aiLoading || !form.name}><Wand2 size={13} /> Hints</button>
-              <button className="btn btn-secondary btn-sm" onClick={() => runAi("explain")} disabled={!state.aiEnabled || aiLoading || !form.name}><BookOpen size={13} /> Explain</button>
-            </div>
-            {aiLoading && <div className="text-muted">Generating...</div>}
-            {Array.isArray(aiOutput) ? aiOutput.map((h, i) => <div key={i} className="ai-note"><strong>Hint {i + 1}</strong><br />{h}</div>) : aiOutput && <div className="ai-note">{aiOutput}</div>}
-          </div>
-          <div className="card detail-section">
-            <Field label="Workspace Notes"><textarea className="form-textarea detail-notes" value={form.notes || ""} onChange={e => set("notes", e.target.value)} placeholder="Write solution notes, gotchas, complexity, or retry plan..." /></Field>
-          </div>
-          <LinkedNotes entity={form} noteCategory="dsa" title={form.name} updateEntity={next => setForm(next)} />
-        </div>
-      </div>
-    </DetailShell>
-  );
+/** Whether the form differs from what it started as. */
+function useDirty<T>(form: T): boolean {
+  const initial = useRef(JSON.stringify(form));
+  return JSON.stringify(form) !== initial.current;
 }
 
 export function SystemDesignDetail() {
@@ -389,37 +167,48 @@ export function SystemDesignDetail() {
   const navigate = useNavigate();
   const existing = !isNew ? state.sdTopics.find(t => t.id === id) : null;
   const [form, setForm] = useState<SystemDesignTopic>(() => ({ ...emptySd(), ...(existing || {}), id: existing?.id || "" }));
-  if (!isNew && !existing) return <NotFound label="System design topic" backTo="/sysdesign" />;
+  const dirty = useDirty({ ...form, linkedNoteIds: undefined });
+  if (!isNew && !existing) return <NotFound label="System design topic" backTo={SD_HOME} />;
   const set = (k: keyof SystemDesignTopic, v: any) => setForm(f => ({ ...f, [k]: v }));
   const save = () => {
     if (!form.title.trim()) return;
     if (isNew) {
       const topic = { ...form, id: uid() };
       dispatch({ type: "ADD_SD_TOPIC", topic });
-      navigate(`/sysdesign/${topic.id}`);
+      navigate(`/learn/system-design/topics/${topic.id}`, { replace: true });
     } else {
       dispatch({ type: "UPDATE_SD_TOPIC", topic: form });
-      navigate("/sysdesign");
+      navigate(SD_HOME);
     }
   };
+  const linkNotes = (ids: string[]) => {
+    setForm(f => ({ ...f, linkedNoteIds: ids }));
+    if (existing) dispatch({ type: "UPDATE_SD_TOPIC", topic: { ...existing, linkedNoteIds: ids } });
+  };
   return (
-    <DetailShell title={isNew ? "Add System Design Topic" : form.title || "System Design Topic"} subtitle="Capture architecture notes, tradeoffs, diagrams, and follow-up notes." backTo="/sysdesign" onSave={save} canSave={!!form.title.trim()} saveLabel={isNew ? "Create Topic" : "Save Topic"} onDelete={!isNew ? () => confirm({ title: "Delete Topic", message: `Delete "${form.title}"?`, type: "danger", confirmText: "Delete", onConfirm: () => { dispatch({ type: "DELETE_SD_TOPIC", id: form.id }); navigate("/sysdesign"); } }) : undefined}>
+    <DetailShell title={isNew ? "New design topic" : form.title || "Design topic"} backTo={SD_HOME} onSave={save} canSave={!!form.title.trim()} dirty={dirty} saveLabel={isNew ? "Create" : "Save"} onDelete={!isNew ? () => confirm({ title: "Delete topic?", message: `"${form.title}" will be removed.`, type: "danger", confirmText: "Delete", onConfirm: () => { dispatch({ type: "DELETE_SD_TOPIC", id: form.id }); navigate(SD_HOME); } }) : undefined}>
       <div className="detail-grid">
         <div className="card detail-section">
-          <Field label="Title"><input className="form-input" value={form.title} onChange={e => set("title", e.target.value)} /></Field>
+          <Field label="Title"><input className="form-input" value={form.title} onChange={e => set("title", e.target.value)} autoFocus={isNew} /></Field>
           <div className="grid-2" style={{ gap: 12 }}>
             <Field label="Status"><select className="form-select" value={form.status} onChange={e => set("status", e.target.value)}>{Object.entries(SD_STATUS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></Field>
-            <Field label="Category"><select className="form-select" value={form.category} onChange={e => set("category", e.target.value)}><option value="exercise">Exercise</option><option value="core">Core Concept</option></select></Field>
+            <Field label="Category"><select className="form-select" value={form.category} onChange={e => set("category", e.target.value)}><option value="exercise">Exercise</option><option value="core">Core concept</option></select></Field>
           </div>
-          <Field label="Tradeoffs Learned"><textarea className="form-textarea" value={form.tradeoffs} onChange={e => set("tradeoffs", e.target.value)} /></Field>
-          <Field label="Architecture Notes"><textarea className="form-textarea detail-notes" value={form.notes} onChange={e => set("notes", e.target.value)} /></Field>
-          <Field label="Diagram Reference"><input className="form-input" value={form.diagramRef} onChange={e => set("diagramRef", e.target.value)} /></Field>
+          <Field label="Tradeoffs learned"><textarea className="form-textarea" value={form.tradeoffs} onChange={e => set("tradeoffs", e.target.value)} /></Field>
+          <Field label="Architecture notes"><textarea className="form-textarea detail-notes" value={form.notes} onChange={e => set("notes", e.target.value)} /></Field>
+          <Field label="Diagram link"><input className="form-input" value={form.diagramRef} onChange={e => set("diagramRef", e.target.value)} /></Field>
         </div>
-        <div className="detail-side"><LinkedNotes entity={form} noteCategory="systemdesign" title={form.title} updateEntity={next => setForm(next)} /></div>
+        <div className="detail-side">
+          <NotesSide saved={!!existing} ids={form.linkedNoteIds} title={form.title} category="systemdesign" onChange={linkNotes} />
+        </div>
       </div>
     </DetailShell>
   );
 }
+
+/** "Tue, 6 Jan" for a YYYY-MM-DD day. */
+const dayLabel = (key: string) =>
+  /^\d{4}-\d{2}-\d{2}$/.test(key) ? new Date(`${key}T00:00`).toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" }) : key;
 
 export function ApplicationDetail() {
   const { id } = useParams();
@@ -427,59 +216,118 @@ export function ApplicationDetail() {
   const isNew = id === "new";
   const { state, dispatch } = useApp();
   const { confirm } = useConfirm();
+  const { toast } = useToast();
   const navigate = useNavigate();
   const existing = !isNew ? state.applications.find(a => a.id === id) : null;
-  const initialStatus = (params.get("status") as AppStatus) || "wishlist";
-  const [form, setForm] = useState<Application>(() => ({ ...emptyApp(initialStatus), ...(existing || {}), id: existing?.id || "", createdAt: existing?.createdAt || "" }));
+  const statusParam = params.get("status") as AppStatus | null;
+  const initialStatus = statusParam && statusParam in APP_STATUS_LABEL ? statusParam : "wishlist";
+  const [form, setForm] = useState<Application>(() => ({
+    ...emptyApp(initialStatus),
+    company: params.get("company") ?? "",
+    location: params.get("location") ?? "",
+    ...(existing || {}),
+    id: existing?.id || "",
+    createdAt: existing?.createdAt || "",
+  }));
   const [dateForm, setDateForm] = useState({ date: "", type: "Technical", notes: "" });
-  if (!isNew && !existing) return <NotFound label="Application" backTo="/applications" />;
+  const dirty = useDirty({ ...form, linkedNoteIds: undefined }) || !!dateForm.date;
+  if (!isNew && !existing) return <NotFound label="Application" backTo="/career" />;
+
   const set = (k: keyof Application, v: any) => setForm(f => ({ ...f, [k]: v }));
+  const pendingDate = (): InterviewDate[] => (dateForm.date ? [{ ...dateForm, id: uid() }] : []);
   const addDate = () => {
     if (!dateForm.date) return;
-    set("dates", [...form.dates, { ...dateForm, id: uid() }]);
+    set("dates", [...form.dates, ...pendingDate()]);
     setDateForm({ date: "", type: "Technical", notes: "" });
   };
   const trackerTyped = (form.trackerUrl || "").trim();
   const trackerLink = normalizeUrl(trackerTyped);
   const notesLink = trackerTyped ? "" : trackerUrlFromNotes(form.notes);
-  const save = () => {
+  const key = companyKey(form.company);
+  const sameCompany = key ? state.applications.filter(a => a.id !== form.id && companyKey(a.company) === key) : [];
+  const roleKey = form.role.trim().toLowerCase().replace(/\s+/g, " ");
+  const sameRole = isNew && roleKey ? sameCompany.find(a => a.role.trim().toLowerCase().replace(/\s+/g, " ") === roleKey) : undefined;
+  const today = localDateKey();
+  const dates = [...form.dates].sort((a, b) => a.date.localeCompare(b.date));
+
+  const save = (another = false) => {
     if (!form.company.trim()) return;
     const now = new Date().toISOString();
-    // Keep what was typed if it isn't a valid link, so nothing is lost.
-    const cleaned = { ...form, trackerUrl: trackerLink || trackerTyped };
+    // Keep what was typed if it isn't a valid link, so nothing is lost. A date
+    // that was filled in but not added yet is saved too.
+    const cleaned = { ...form, trackerUrl: trackerLink || trackerTyped, dates: [...form.dates, ...pendingDate()] };
     if (isNew) {
       const app = { ...cleaned, id: uid(), createdAt: now };
       dispatch({ type: "ADD_APPLICATION", app });
-      navigate(`/applications/${app.id}`);
+      if (another) {
+        // Logging several roles at one company: start the next one with the same company, status and location.
+        toast(`Added ${app.company}${app.role ? `, ${app.role}` : ""}`, "success");
+        const next = new URLSearchParams({ company: app.company, status: app.status, location: app.location });
+        navigate(`/career/new?${next}`, { replace: true });
+      } else navigate(`/career/${app.id}`, { replace: true });
     } else {
       dispatch({ type: "UPDATE_APPLICATION", app: { ...cleaned, createdAt: form.createdAt || now } });
-      navigate("/applications");
+      navigate("/career");
     }
   };
+  const linkNotes = (ids: string[]) => {
+    setForm(f => ({ ...f, linkedNoteIds: ids }));
+    if (existing) dispatch({ type: "UPDATE_APPLICATION", app: { ...existing, linkedNoteIds: ids } });
+  };
+
+  const subtitle = isNew
+    ? undefined
+    : [
+        form.role,
+        form.createdAt && `added ${relativeDay(form.createdAt)}`,
+        existing?.statusChangedAt && `status changed ${relativeDay(existing.statusChangedAt)}`,
+      ].filter(Boolean).join(" · ");
+
   return (
-    <DetailShell title={isNew ? "Add Application" : form.company || "Application"} subtitle="Track role details, interview dates, referrals, notes, and prep links." backTo="/applications" onSave={save} canSave={!!form.company.trim()} saveLabel={isNew ? "Create Application" : "Save Application"} onDelete={!isNew ? () => confirm({ title: "Delete Application", message: `Delete "${form.company}"?`, type: "danger", confirmText: "Delete", onConfirm: () => { dispatch({ type: "DELETE_APPLICATION", id: form.id }); navigate("/applications"); } }) : undefined}>
+    <DetailShell title={isNew ? "New application" : form.company || "Application"} subtitle={subtitle} backTo="/career" onSave={() => save()} canSave={!!form.company.trim()} dirty={dirty} saveLabel={isNew ? "Create" : "Save"} extraAction={isNew && <button className="btn btn-secondary" disabled={!form.company.trim()} onClick={() => save(true)} title="Create this one and start another at the same company"><Plus size={14} /> Add another</button>} onDelete={!isNew ? () => confirm({ title: "Delete application?", message: `${form.company}${form.role ? `, ${form.role}` : ""} will be removed from your pipeline.`, type: "danger", confirmText: "Delete", onConfirm: () => { dispatch({ type: "DELETE_APPLICATION", id: form.id }); navigate("/career"); } }) : undefined}>
       <div className="detail-grid">
         <div className="card detail-section">
           <div className="grid-2" style={{ gap: 12 }}>
-            <Field label="Company"><input className="form-input" value={form.company} onChange={e => set("company", e.target.value)} /></Field>
-            <Field label="Role"><input className="form-input" value={form.role} onChange={e => set("role", e.target.value)} /></Field>
-            <Field label="Location"><input className="form-input" value={form.location} onChange={e => set("location", e.target.value)} /></Field>
-            <Field label="Comp Target"><input className="form-input" value={form.comp} onChange={e => set("comp", e.target.value)} /></Field>
-            <Field label="Status"><select className="form-select" value={form.status} onChange={e => set("status", e.target.value)}>{APP_STATUSES.map(s => <option key={s.key} value={s.key}>{s.label}</option>)}</select></Field>
-            <Field label="Referral Info"><input className="form-input" value={form.referral} onChange={e => set("referral", e.target.value)} /></Field>
+            <Field label="Company"><input className="form-input" value={form.company} onChange={e => set("company", e.target.value)} autoFocus={isNew && !params.has("company")} /></Field>
+            <Field label="Role"><input className="form-input" value={form.role} onChange={e => set("role", e.target.value)} autoFocus={isNew && params.has("company")} /></Field>
           </div>
-          <Field label="Tracker Link">
+          {sameRole && (
+            <p className="detail-dup" role="status">
+              You already have this role here, added {relativeDay(sameRole.createdAt)} ({APP_STATUS_LABEL[sameRole.status]}).{" "}
+              <Link to={`/career/${sameRole.id}`}>Open it</Link>, or save this one if it's a separate application.
+            </p>
+          )}
+          {sameCompany.length > 0 && (
+            <div className="detail-related">
+              <span className="text-muted">Also at {form.company.trim()}:</span>
+              {sameCompany.slice(0, 5).map(a => (
+                <Link key={a.id} to={`/career/${a.id}`}>
+                  {a.role || "Untitled role"} <span className="text-muted">({APP_STATUS_LABEL[a.status]}, {relativeDay(a.createdAt)})</span>
+                </Link>
+              ))}
+              {sameCompany.length > 5 && <span className="text-muted">and {sameCompany.length - 5} more</span>}
+            </div>
+          )}
+          <div className="grid-2" style={{ gap: 12 }}>
+            <Field label="Location"><input className="form-input" value={form.location} onChange={e => set("location", e.target.value)} /></Field>
+            <Field label="Comp target"><input className="form-input" value={form.comp} onChange={e => set("comp", e.target.value)} /></Field>
+            <Field label="Status"><select className="form-select" value={form.status} onChange={e => set("status", e.target.value)}>{APP_STATUSES.map(s => <option key={s.key} value={s.key}>{s.label}</option>)}</select></Field>
+            <Field label="Referral"><input className="form-input" value={form.referral} onChange={e => set("referral", e.target.value)} /></Field>
+          </div>
+          <div className="form-group">
+            <label className="form-label" htmlFor="tracker-link">Tracker link</label>
             <div className="flex gap-8">
               <input
+                id="tracker-link"
                 className="form-input"
                 type="url"
                 inputMode="url"
                 value={form.trackerUrl || ""}
                 onChange={e => set("trackerUrl", e.target.value)}
-                placeholder="Paste the status page link (Workday, portal, mail thread…)"
+                placeholder="Status page link (Workday, portal, mail thread)"
               />
               {trackerLink && (
-                <a className="btn btn-primary" href={trackerLink} target="_blank" rel="noopener noreferrer" title={trackerLink}>
+                <a className="btn btn-secondary" href={trackerLink} target="_blank" rel="noopener noreferrer" title={trackerLink}>
                   <ExternalLink size={14} /> Open
                 </a>
               )}
@@ -493,38 +341,41 @@ export function ApplicationDetail() {
                 <a className="btn btn-ghost btn-sm" href={notesLink} target="_blank" rel="noopener noreferrer" title={notesLink}>
                   <ExternalLink size={12} /> Open
                 </a>
-                <button className="btn btn-ghost btn-sm" onClick={() => set("trackerUrl", notesLink)}>Use as tracker link</button>
+                <button type="button" className="btn btn-ghost btn-sm" onClick={() => set("trackerUrl", notesLink)}>Use as tracker link</button>
               </div>
             )}
-          </Field>
+          </div>
           <Field label="Notes"><textarea className="form-textarea detail-notes" value={form.notes} onChange={e => set("notes", e.target.value)} /></Field>
         </div>
         <div className="detail-side">
           <div className="card detail-section">
-            <div className="section-title">Interview Dates</div>
-            {form.dates.map(d => (
-              <div key={d.id} className="linked-note-row">
-                <span className="badge badge-warning">{d.type}</span>
-                <span>{d.date}</span>
-                <span className="text-muted">{d.notes}</span>
-                <button className="btn btn-ghost btn-icon" onClick={() => set("dates", form.dates.filter(x => x.id !== d.id))}><X size={13} /></button>
+            <div className="section-title">Interviews</div>
+            {dates.length === 0 && <p className="text-muted" style={{ fontSize: "0.82rem", marginBottom: 10 }}>No interviews yet.</p>}
+            {dates.map(d => (
+              <div key={d.id} className={`linked-note-row${d.date < today ? " is-past" : ""}`}>
+                <span className="interview-day">{dayLabel(d.date)}</span>
+                <span className="badge badge-muted">{d.type}</span>
+                <span className="text-muted interview-note" title={d.notes}>{d.notes}</span>
+                <button type="button" className="btn btn-ghost btn-icon" aria-label={`Remove ${d.type} interview on ${formatShort(d.date)}`} onClick={() => set("dates", form.dates.filter(x => x.id !== d.id))}><X size={13} /></button>
               </div>
             ))}
-            <div className="grid-2" style={{ gap: 8 }}>
-              <input type="date" className="form-input" value={dateForm.date} onChange={e => setDateForm(f => ({ ...f, date: e.target.value }))} />
-              <select className="form-select" value={dateForm.type} onChange={e => setDateForm(f => ({ ...f, type: e.target.value }))}>{["Technical", "System Design", "Behavioral", "HR", "Final"].map(t => <option key={t}>{t}</option>)}</select>
+            <div className="grid-2" style={{ gap: 8, marginTop: 8 }}>
+              <input type="date" className="form-input" aria-label="Interview date" value={dateForm.date} onChange={e => setDateForm(f => ({ ...f, date: e.target.value }))} />
+              <select className="form-select" aria-label="Interview type" value={dateForm.type} onChange={e => setDateForm(f => ({ ...f, type: e.target.value }))}>{INTERVIEW_TYPES.map(t => <option key={t}>{t}</option>)}</select>
             </div>
             <div className="flex gap-8 mt-8">
-              <input className="form-input" value={dateForm.notes} onChange={e => setDateForm(f => ({ ...f, notes: e.target.value }))} placeholder="Notes" />
-              <button className="btn btn-secondary" onClick={addDate}><Plus size={14} /> Add</button>
+              <input className="form-input" aria-label="Interview notes" value={dateForm.notes} onChange={e => setDateForm(f => ({ ...f, notes: e.target.value }))} onKeyDown={e => { if (e.key === "Enter") { e.preventDefault(); addDate(); } }} placeholder="Who, link, prep" />
+              <button type="button" className="btn btn-secondary" onClick={addDate} disabled={!dateForm.date}><Plus size={14} /> Add</button>
             </div>
           </div>
-          <LinkedNotes entity={form} noteCategory="company" title={form.company} updateEntity={next => setForm(next)} />
+          <NotesSide saved={!!existing} ids={form.linkedNoteIds} title={form.company} category="company" onChange={linkNotes} />
         </div>
       </div>
     </DetailShell>
   );
 }
+
+const RESOURCE_NOTE_CATEGORY: Partial<Record<Resource["category"], NoteCategory>> = { "system-design": "systemdesign", behavioral: "interview", dsa: "dsa" };
 
 export function ResourceDetail() {
   const { id } = useParams();
@@ -535,6 +386,7 @@ export function ResourceDetail() {
   const existing = !isNew ? (state.resources || []).find(r => r.id === id) : null;
   const [form, setForm] = useState<Resource>(() => ({ ...emptyResource(), ...(existing || {}), id: existing?.id || "", createdAt: existing?.createdAt || "" }));
   const [tagInput, setTagInput] = useState("");
+  const dirty = useDirty({ ...form, linkedNoteIds: undefined });
   if (!isNew && !existing) return <NotFound label="Resource" backTo="/resources" />;
   const set = (k: keyof Resource, v: any) => setForm(f => ({ ...f, [k]: v }));
   const addTag = () => {
@@ -542,36 +394,57 @@ export function ResourceDetail() {
     if (t && !form.tags.includes(t)) set("tags", [...form.tags, t]);
     setTagInput("");
   };
+  const link = normalizeUrl(form.url);
   const save = () => {
     if (!form.title.trim() || !form.url.trim()) return;
     const now = new Date().toISOString();
-    if (isNew) {
-      const resource = { ...form, id: uid(), createdAt: now };
-      dispatch({ type: "ADD_RESOURCE", resource });
-      navigate(`/resources/${resource.id}`);
-    } else {
-      dispatch({ type: "UPDATE_RESOURCE", resource: { ...form, createdAt: form.createdAt || now } });
-      navigate("/resources");
-    }
+    if (isNew) dispatch({ type: "ADD_RESOURCE", resource: { ...form, id: uid(), createdAt: now } });
+    else dispatch({ type: "UPDATE_RESOURCE", resource: { ...form, createdAt: form.createdAt || now } });
+    navigate("/resources");
+  };
+  const linkNotes = (ids: string[]) => {
+    setForm(f => ({ ...f, linkedNoteIds: ids }));
+    if (existing) dispatch({ type: "UPDATE_RESOURCE", resource: { ...existing, linkedNoteIds: ids } });
   };
   return (
-    <DetailShell title={isNew ? "Add Resource" : form.title || "Resource"} subtitle="Store learning links with notes, tags, categories, and linked research notes." backTo="/resources" onSave={save} canSave={!!form.title.trim() && !!form.url.trim()} saveLabel={isNew ? "Create Resource" : "Save Resource"} onDelete={!isNew ? () => confirm({ title: "Delete Resource", message: `Delete "${form.title}"?`, type: "danger", confirmText: "Delete", onConfirm: () => { dispatch({ type: "DELETE_RESOURCE", id: form.id }); navigate("/resources"); } }) : undefined}>
+    <DetailShell title={isNew ? "New resource" : form.title || "Resource"} backTo="/resources" onSave={save} canSave={!!form.title.trim() && !!form.url.trim()} dirty={dirty} saveLabel={isNew ? "Create" : "Save"} onDelete={!isNew ? () => confirm({ title: "Delete resource?", message: `"${form.title}" will be removed from your library.`, type: "danger", confirmText: "Delete", onConfirm: () => { dispatch({ type: "DELETE_RESOURCE", id: form.id }); navigate("/resources"); } }) : undefined}>
       <div className="detail-grid">
         <div className="card detail-section">
-          <Field label="Title"><input className="form-input" value={form.title} onChange={e => set("title", e.target.value)} /></Field>
-          <Field label="URL"><div className="flex gap-8"><input className="form-input" value={form.url} onChange={e => set("url", e.target.value)} />{form.url && <a className="btn btn-secondary btn-icon" href={form.url} target="_blank" rel="noreferrer"><ExternalLink size={16} /></a>}</div></Field>
+          <Field label="Title"><input className="form-input" value={form.title} onChange={e => set("title", e.target.value)} autoFocus={isNew} /></Field>
+          <div className="form-group">
+            <label className="form-label" htmlFor="resource-url">URL</label>
+            <div className="flex gap-8">
+              <input id="resource-url" className="form-input" type="url" inputMode="url" value={form.url} onChange={e => set("url", e.target.value)} />
+              {link && <a className="btn btn-secondary btn-icon" href={link} target="_blank" rel="noopener noreferrer" aria-label="Open link"><ExternalLink size={16} /></a>}
+            </div>
+          </div>
           <div className="grid-2" style={{ gap: 12 }}>
             <Field label="Type"><select className="form-select" value={form.type} onChange={e => set("type", e.target.value)}>{RESOURCE_TYPES.map(t => <option key={t}>{t}</option>)}</select></Field>
-            <Field label="Category"><select className="form-select" value={form.category} onChange={e => set("category", e.target.value)}>{RESOURCE_CATEGORIES.map(c => <option key={c}>{c}</option>)}</select></Field>
+            <Field label="Category"><select className="form-select" value={form.category} onChange={e => set("category", e.target.value)}>{RESOURCE_CATEGORIES.map(c => <option key={c.key} value={c.key}>{c.label}</option>)}</select></Field>
           </div>
-          <Field label="Pinned"><label className="detail-check"><input type="checkbox" checked={form.isPinned} onChange={e => set("isPinned", e.target.checked)} /> Keep pinned in library</label></Field>
+          <label className="detail-check"><input type="checkbox" checked={form.isPinned} onChange={e => set("isPinned", e.target.checked)} /> Pin to the top of the library</label>
           <Field label="Notes"><textarea className="form-textarea detail-notes" value={form.notes} onChange={e => set("notes", e.target.value)} /></Field>
-          <Field label="Tags">
-            <div className="flex gap-8 mb-8" style={{ flexWrap: "wrap" }}>{form.tags.map(t => <span key={t} className="tag">{t}<X size={10} onClick={() => set("tags", form.tags.filter(x => x !== t))} /></span>)}</div>
-            <div className="flex gap-8"><input className="form-input" value={tagInput} onChange={e => setTagInput(e.target.value)} onKeyDown={e => e.key === "Enter" && (e.preventDefault(), addTag())} /><button className="btn btn-secondary" onClick={addTag}>Add</button></div>
-          </Field>
+          <div className="form-group">
+            <label className="form-label" htmlFor="resource-tag">Tags</label>
+            {form.tags.length > 0 && (
+              <div className="flex gap-8 mb-8" style={{ flexWrap: "wrap" }}>
+                {form.tags.map(t => (
+                  <span key={t} className="tag">
+                    {t}
+                    <button type="button" className="tag-remove" aria-label={`Remove tag ${t}`} onClick={() => set("tags", form.tags.filter(x => x !== t))}><X size={10} /></button>
+                  </span>
+                ))}
+              </div>
+            )}
+            <div className="flex gap-8">
+              <input id="resource-tag" className="form-input" value={tagInput} onChange={e => setTagInput(e.target.value)} onKeyDown={e => e.key === "Enter" && (e.preventDefault(), addTag())} />
+              <button type="button" className="btn btn-secondary" onClick={addTag}>Add</button>
+            </div>
+          </div>
         </div>
-        <div className="detail-side"><LinkedNotes entity={form} noteCategory={form.category === "system-design" ? "systemdesign" : form.category === "behavioral" ? "interview" : form.category === "dsa" ? "dsa" : "weekly"} title={form.title} updateEntity={next => setForm(next)} /></div>
+        <div className="detail-side">
+          <NotesSide saved={!!existing} ids={form.linkedNoteIds} title={form.title} category={RESOURCE_NOTE_CATEGORY[form.category] ?? "weekly"} onChange={linkNotes} />
+        </div>
       </div>
     </DetailShell>
   );

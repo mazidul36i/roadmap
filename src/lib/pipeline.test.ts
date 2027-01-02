@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Application } from "@app-types/index";
-import { companyKey, filterApps, groupByCompany, matchesQuery, nextInterview, pipelineStats, relativeDay, sortApps } from "./pipeline";
+import { companyKey, filterApps, groupByCompany, isQuiet, matchesQuery, nextInterview, pipelineStats, relativeDay, sortApps } from "./pipeline";
 
 const NOW = Date.parse("2027-01-10T12:00:00");
 const app = (p: Partial<Application>): Application => ({
@@ -51,6 +51,8 @@ describe("sortApps", () => {
     app({ id: "3", company: "gamma", createdAt: "2027-01-03T00:00:00", status: "wishlist" }),
   ];
   it("sorts newest first", () => expect(sortApps(list, "newest", NOW).map(a => a.id)).toEqual(["2", "3", "1"]));
+  it("sorts by latest status change", () =>
+    expect(sortApps([...list, app({ id: "4", createdAt: "2027-01-01T00:00:00", statusChangedAt: "2027-01-06T00:00:00" })], "updated", NOW).map(a => a.id)).toEqual(["4", "2", "3", "1"]));
   it("sorts by company, ignoring case", () => expect(sortApps(list, "company", NOW).map(a => a.id)).toEqual(["2", "1", "3"]));
   it("puts upcoming interviews first", () => expect(sortApps(list, "next-interview", NOW)[0].id).toBe("2"));
   it("sorts furthest stage first", () => expect(sortApps(list, "stage", NOW).map(a => a.id)).toEqual(["2", "1", "3"]));
@@ -95,6 +97,26 @@ describe("pipelineStats", () => {
       app({ status: "offer", createdAt: "2026-12-01T00:00:00" }),
       app({ status: "wishlist", createdAt: "2026-12-01T00:00:00" }),
     ], NOW);
-    expect(s).toEqual({ total: 4, active: 2, addedThisWeek: 1, interviewing: 1, offers: 1 });
+    expect(s).toEqual({ total: 4, active: 2, addedThisWeek: 1, interviewing: 1, offers: 1, responseRate: 67 });
+  });
+});
+
+describe("isQuiet", () => {
+  const later = Date.parse("2027-02-01T12:00:00");
+  it("flags applied or referred entries with no change for three weeks", () => {
+    expect(isQuiet(app({ status: "applied" }), later)).toBe(true);
+    expect(isQuiet(app({ status: "referred" }), later)).toBe(true);
+    expect(isQuiet(app({ status: "applied" }), NOW)).toBe(false);
+  });
+  it("uses the last status change when there is one", () => {
+    expect(isQuiet(app({ status: "applied", statusChangedAt: "2027-01-25T10:00:00" }), later)).toBe(false);
+  });
+  it("filters the board to quiet entries", () => {
+    const list = [app({ id: "q", status: "applied" }), app({ id: "n", status: "applied", statusChangedAt: "2027-01-30T10:00:00" })];
+    expect(filterApps(list, { query: "", statuses: [], addedWithin: "any", hideClosed: false, quietOnly: true }, later).map(a => a.id)).toEqual(["q"]);
+  });
+  it("ignores other stages", () => {
+    expect(isQuiet(app({ status: "technical-round" }), later)).toBe(false);
+    expect(isQuiet(app({ status: "rejected" }), later)).toBe(false);
   });
 });

@@ -87,6 +87,3 @@ export async function loadLesson(id: string): Promise<LessonBody | undefined> {
   return (await loadTrack(meta.track)).find(l => l.id === id);
 }
 
-export function trackHasContent(track: TrackId): boolean {
-  return LESSONS.some(l => l.track === track);
-}
